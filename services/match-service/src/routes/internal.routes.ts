@@ -1,9 +1,11 @@
 import { Router } from "express";
-import { createMatch } from "../controllers/match.controller";
+import { createMatch, getMatchStatusInternal } from "../controllers/match.controller";
+import { requireInternalAuth } from "../middleware/internal-auth";
+import { wrap } from "../middleware/async";
 
-// Reachable only from other services on the Docker internal network — same
-// caveat as auth-service's and elo-service's /internal/* routes about
-// eventually adding a shared internal API key.
+// Service-to-service only: requires the shared x-internal-key header.
 export const internalRouter = Router();
 
-internalRouter.post("/matches", createMatch);
+internalRouter.use(requireInternalAuth);
+internalRouter.post("/matches", wrap(createMatch));
+internalRouter.get("/matches/:id/status", wrap(getMatchStatusInternal));

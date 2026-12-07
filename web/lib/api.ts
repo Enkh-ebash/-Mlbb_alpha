@@ -17,6 +17,24 @@ export class ApiError extends Error {
   }
 }
 
+/** Turns the backend's error payload (string OR zod `flatten()` object) into a readable message. */
+function parseError(data: unknown, status: number): string {
+  const e = (data as { error?: unknown } | null)?.error;
+  if (typeof e === "string") return e;
+  if (e && typeof e === "object") {
+    const { fieldErrors, formErrors } = e as {
+      fieldErrors?: Record<string, string[]>;
+      formErrors?: string[];
+    };
+    const msgs = [
+      ...Object.entries(fieldErrors ?? {}).flatMap(([field, list]) => (list ?? []).map((m) => `${field}: ${m}`)),
+      ...(formErrors ?? []),
+    ];
+    if (msgs.length) return msgs.join("; ");
+  }
+  return `Request failed (${status})`;
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(url, {
     ...options,
@@ -29,8 +47,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    const message = data?.error ? JSON.stringify(data.error) : `Request failed (${res.status})`;
-    throw new ApiError(message, res.status);
+    throw new ApiError(parseError(data, res.status), res.status);
   }
 
   return data as T;
@@ -38,6 +55,30 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 
 export function authHeader(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
+}
+
+export interface PendingPlayer {
+  id: string;
+  username: string | null;
+  inGameName: string | null;
+  eloRating: number | null;
+}
+
+export interface PendingResult {
+  id: string;
+  matchId: string;
+  submittedAt: string;
+  agreed: boolean;
+  reason: "PLAYERS_DISAGREE" | "ADMIN_APPROVAL_REQUIRED";
+  match: { id: string; roomCode: string | null; createdAt: string; playerA: PendingPlayer; playerB: PendingPlayer };
+  votes: {
+    userId: string;
+    winnerId: string;
+    kills: number | null;
+    deaths: number | null;
+    assists: number | null;
+    isMvp: boolean | null;
+  }[];
 }
 
 export const api = {
@@ -78,6 +119,7 @@ export const api = {
         status: string;
         matchId?: string;
         matchedWith?: string;
+        queuedAt?: string;
       }>(`${API_HOSTS.matchmaking}/matchmaking/status`, { headers: authHeader(token) }),
   },
   match: {
@@ -102,6 +144,7 @@ export const api = {
       request<
         | { status: "WAITING_FOR_OPPONENT" }
         | { status: "APPROVED"; winnerId: string; resultId: string }
+        | { status: "PENDING_REVIEW"; resultId: string }
         | { status: "DISPUTED"; resultId: string }
       >(`${API_HOSTS.match}/matches/${matchId}/result`, {
         method: "POST",
@@ -121,6 +164,20 @@ export const api = {
         mvpRate: number;
       }>(`${API_HOSTS.match}/matches/stats/user/${userId}`),
   },
+  admin: {
+    pending: (token: string) =>
+      request<PendingResult[]>(`${API_HOSTS.match}/matches/results/pending`, { headers: authHeader(token) }),
+    review: (
+      token: string,
+      resultId: string,
+      body: { decision: "APPROVED" | "REJECTED"; winnerId?: string; notes?: string }
+    ) =>
+      request<{ id: string; decision: string }>(`${API_HOSTS.match}/matches/results/${resultId}/review`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify(body),
+      }),
+  },
   leaderboard: {
     top: (limit = 50) =>
       request<
@@ -128,7 +185,7 @@ export const api = {
       >(`${API_HOSTS.auth}/auth/leaderboard?limit=${limit}`),
   },
   stats: {
-    usersCount: () => request<{ count: number }>(`${API_HOSTS.auth}/internal/stats/users-count`),
+    usersCount: () => request<{ count: number }>(`${API_HOSTS.auth}/auth/stats/users-count`),
     matchesCount: () => request<{ count: number }>(`${API_HOSTS.match}/matches/stats/count`),
   },
   hero: {
@@ -195,7 +252,7 @@ export const api = {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new ApiError(data?.error ? JSON.stringify(data.error) : "Request failed", res.status);
+        throw new ApiError(parseError(data, res.status), res.status);
       }
     },
   },

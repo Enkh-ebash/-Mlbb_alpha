@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 
 interface CurrentUser {
   id: string;
@@ -54,9 +54,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       api.auth
         .me(stored)
         .then(setUser)
-        .catch(() => {
-          window.localStorage.removeItem(STORAGE_KEY);
-          setToken(null);
+        .catch((err) => {
+          // Only drop the session when the server says the token is invalid/expired.
+          // A network hiccup or a 500 must not log the user out.
+          if (err instanceof ApiError && err.status === 401) {
+            window.localStorage.removeItem(STORAGE_KEY);
+            setToken(null);
+          }
         })
         .finally(() => setLoading(false));
     } else {

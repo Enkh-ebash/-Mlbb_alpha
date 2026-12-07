@@ -1,0 +1,109 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MatchType {
+  SOLO_1V1
+  TEAM_5V5
+}
+
+enum MatchStatus {
+  PENDING
+  ONGOING
+  COMPLETED
+  DISPUTED
+  CANCELLED
+}
+
+enum ResultStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Match {
+  id        String      @id @default(uuid())
+  matchType MatchType   @default(SOLO_1V1)
+  playerAId String
+  playerBId String
+  roomCode  String?
+  status    MatchStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+
+  result MatchResult?
+  stats  MatchPlayerStat[]
+  votes  MatchResultVote[]
+
+  @@map("matches")
+}
+
+model MatchResultVote {
+  id        String   @id @default(uuid())
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id])
+  userId    String
+  winnerId  String
+  kills     Int?
+  deaths    Int?
+  assists   Int?
+  isMvp     Boolean?
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, userId])
+  @@map("match_result_votes")
+}
+
+model MatchResult {
+  id            String       @id @default(uuid())
+  matchId       String       @unique
+  match         Match        @relation(fields: [matchId], references: [id])
+  winnerId      String
+  scoreA        Int?
+  scoreB        Int?
+  screenshotUrl String?
+  submittedBy   String
+  status        ResultStatus @default(PENDING)
+  submittedAt   DateTime     @default(now())
+  // Set once elo-service has confirmed it applied this result (a retry job re-sends until then).
+  eloAppliedAt  DateTime?
+
+  review ModeratorReview?
+
+  @@map("match_results")
+}
+
+model ModeratorReview {
+  id            String       @id @default(uuid())
+  matchResultId String       @unique
+  matchResult   MatchResult  @relation(fields: [matchResultId], references: [id])
+  moderatorId   String
+  decision      ResultStatus
+  notes         String?
+  // The winner the moderator/admin chose (needed when the two players disagreed).
+  winnerId      String?
+  reviewedAt    DateTime     @default(now())
+
+  @@map("moderator_reviews")
+}
+
+model MatchPlayerStat {
+  id        String   @id @default(uuid())
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id])
+  userId    String
+  kills     Int      @default(0)
+  deaths    Int      @default(0)
+  assists   Int      @default(0)
+  isMvp     Boolean  @default(false)
+  heroId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, userId])
+  @@map("match_player_stats")
+}

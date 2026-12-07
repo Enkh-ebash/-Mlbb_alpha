@@ -38,7 +38,7 @@ jobs:
       - name: Тест ажиллуулах
         working-directory: qa
         run: |
-          npm install
+          npm ci
           npm test
 
       - name: Тестийн үр дүнг харуулах

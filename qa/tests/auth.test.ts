@@ -12,7 +12,6 @@ describe('auth-service', () => {
     const r = await api('auth', 'GET', '/auth/me', { token: u.token });
     expect(JSON.stringify(r.body)).not.toContain(u.password);
     expect(JSON.stringify(r.body)).not.toMatch(/passwordHash/i);
-    
   });
 
   it('давхар username/email-ийг татгалзана', async () => {

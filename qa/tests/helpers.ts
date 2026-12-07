@@ -90,12 +90,25 @@ export async function leaveQueue(...users: TestUser[]) {
 }
 
 /** Тестэд модератор хэрэгтэй: DB дотор role-ыг шууд солино (docker compose шаардана). */
+/** docker-compose.yml-ийн анхдагч түлхүүр. `.env` дээр солисон бол INTERNAL_API_KEY орчны хувьсагчаар дамжуулна. */
+export const INTERNAL_KEY = process.env.INTERNAL_API_KEY ?? 'dev_internal_key_change_me';
+export const internalHeaders = { 'x-internal-key': INTERNAL_KEY };
+
+/** Хоёр тоглогчийн Elo хоёулаа өөрчлөгдөх хүртэл хүлээнэ (хоёр шинэчлэл зэрэг явдаг тул нэгийг нь л хүлээх нь flaky). */
+export async function waitForEloChange(a: TestUser, b: TestUser, a0: number, b0: number, timeoutMs = 25_000) {
+  return waitFor(async () => {
+    const [ea, eb] = [await getElo(a), await getElo(b)];
+    return ea !== a0 && eb !== b0 ? { ea, eb } : undefined;
+  }, timeoutMs, 1_000);
+}
+
 export function dockerAvailable(): boolean {
   try { execSync('docker compose version', { stdio: 'ignore' }); return true; } catch { return false; }
 }
 export function promoteToModerator(username: string) {
   const svc = process.env.PG_SERVICE ?? 'postgres';
   const cwd = process.env.REPO_DIR ?? '..';
-  const sql = `UPDATE auth."User" SET role='MODERATOR' WHERE username='${username}';`;
-  execSync(`docker compose exec -T ${svc} psql -U mlbb -d mlbb_play -c "${sql.replace(/"/g, '\\"')}"`, { cwd, stdio: 'pipe' });
+  // Prisma-д @@map("users") тул хүснэгтийн нэр нь auth.users (өмнө нь auth."User" гэж буруу бичигдсэн байсан).
+  const sql = `UPDATE auth.users SET role='ADMIN' WHERE username='${username}';`;
+  execSync(`docker compose exec -T ${svc} psql -U mlbb -d mlbb_play -c "${sql}"`, { cwd, stdio: 'pipe' });
 }

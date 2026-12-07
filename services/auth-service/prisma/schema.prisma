@@ -40,5 +40,6 @@ model MlbbProfile {
   cachedWinrate  Float?
   lastSyncedAt   DateTime?
 
+  @@unique([mlbbId, zoneId])
   @@map("mlbb_profiles")
 }

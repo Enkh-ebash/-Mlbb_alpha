@@ -28,12 +28,12 @@ npm test               # бүх тест (~3–5 мин, подбор 5 сек �
 | `health.test.ts` | SMOKE: 9 сервисийн /health |
 | `auth.test.ts` | бүртгэл, нэвтрэлт, валидаци, 401, Elo=1000, leaderboard |
 | `matchmaking.test.ts` | очередь, давхар орох 409, төлөв |
-| `match-flow.test.ts` | хос олох → код → санал → Elo, 403/409, маргаан→модератор |
-| `security.test.ts` | **Илэрсэн дефектүүд** (`it.fails`): #2 эрхийн шалгалт, #3 `/internal` |
+| `match-flow.test.ts` | хос олох → код → санал → Elo, 403/409, маргаан → **admin шалгалт**, Elo идемпотент |
+| `security.test.ts` | `/internal` түлхүүр, эрхийн шалгалт, winner/KDA validation (өмнөх `it.fails` бүгд энгийн `it` болсон) |
 | `team-hero.test.ts` | баг, нэг баг дүрэм, капитан эрх, героин жагсаалт |
 
 ## Чухал
 - Хариуны талбарын нэр (`token`, `matchId`, `winnerId`, `roomCode`...) AI_CONTEXT.md-ээс таамагласан.
   Эхний ажиллуулалтад унавал `tests/helpers.ts` ба хүсэлтийн бие (`body`) тулгаж засна.
-- `it.fails` = дефект байгаа үед тест ногоон. Дефект засагдвал тест **улаан** болно → `it`-ээр солино.
-- Модераторын тест нь docker шаардана (DB дээр role-ыг `MODERATOR` болгоно). Docker байхгүй бол алгасна.
+- `.env` дээр `INTERNAL_API_KEY`-г солисон бол тестийг `INTERNAL_API_KEY=... npm test` гэж ажиллуул.
+- Модераторын тест нь docker шаардана (DB дээр `auth.users` хүснэгтэд role-ыг `ADMIN` болгоно). Docker байхгүй бол алгасна.

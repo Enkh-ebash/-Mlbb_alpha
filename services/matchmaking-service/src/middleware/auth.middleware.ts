@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_me";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is required");
+}
 
 export interface AuthedRequest extends Request {
   userId?: string;
@@ -17,7 +20,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   const token = header.slice("Bearer ".length);
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { userId: string };
+    const payload = jwt.verify(token, JWT_SECRET as string, { algorithms: ["HS256"] }) as { userId: string };
     req.userId = payload.userId;
     req.authToken = token;
     next();

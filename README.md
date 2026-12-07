@@ -18,7 +18,7 @@ Event bus / cache: Redis (pub/sub for cross-service events + shared cache).
 | team-service | 4006 | teams, team_members | skeleton |
 | tournament-service | 4007 | tournaments, tournament_registrations | skeleton |
 | news-service | 4008 | news | skeleton |
-| notification-service | 4009 | none (event consumer only) | skeleton |
+| notification-service | 4009 | none (Redis) | implemented: Socket.IO match chat |
 
 "skeleton" = boots, exposes `GET /health`, ready for real routes to be filled in.
 "implemented" = has working routes described below.
@@ -26,6 +26,7 @@ Event bus / cache: Redis (pub/sub for cross-service events + shared cache).
 ## Run everything
 
 ```bash
+cp .env.example .env     # then edit: JWT_SECRET, INTERNAL_API_KEY, ADMIN_* (see "Admin" below)
 docker compose up --build
 ```
 
@@ -62,25 +63,37 @@ inside the container (or locally against DATABASE_URL) to create the tables.
 5. A player calls `PATCH /matches/:id/room-code` once they've made a custom room in MLBB.
 6. After the game, a player calls `POST /matches/:id/result` with the winner + optional
    per-player K/D/A stats.
-7. A moderator (role `MODERATOR`/`ADMIN` on their auth-service account) reviews it:
-   `GET /matches/results/pending`, then `POST /matches/results/:resultId/review`
-   with `{ decision: "APPROVED" | "REJECTED" }`.
-8. On approval, match-service calls **elo-service**'s
-   `POST /internal/apply-result`, which computes the new Elo for both players
-   (standard Elo formula + a KDA-based performance multiplier) and writes it
-   back to auth-service.
+7. If the two players **disagree** (or `REQUIRE_ADMIN_APPROVAL=true`) the result becomes
+   `PENDING`, the match is closed and it appears in the **admin queue**
+   (`GET /matches/results/pending`, web page `/admin`) together with both votes and KDA.
+8. An admin (role `ADMIN`/`MODERATOR`, never one of the two players) decides:
+   `POST /matches/results/:resultId/review` with
+   `{ decision: "APPROVED", winnerId, notes? }` (winnerId is required when the players disagreed)
+   or `{ decision: "REJECTED" }` (match is cancelled, no Elo change). A result can be reviewed only once.
+9. On approval match-service calls elo-service's `POST /internal/apply-result`. It is idempotent per
+   `matchId` (unique `(matchId, userId)` in `elo_history`); if elo-service is down, a retry job in
+   match-service re-sends until it confirms.
+
+## Admin
+
+* Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` in `.env`. auth-service creates that account
+  (or promotes the existing one with that e-mail) as `ADMIN` on every start.
+* Log in on the web app with that e-mail/password — an **Admin** link appears in the navbar (`/admin`).
+* Alternative (no env): `docker compose exec postgres psql -U mlbb -d mlbb_play -c "UPDATE auth.users SET role='ADMIN' WHERE email='you@example.com';"`
+  (role is read live, no re-login needed).
+
+## Security notes
+
+* `/internal/*` routes (auth, elo, match, hero `/heroes/sync`) require the `x-internal-key` header
+  (`INTERNAL_API_KEY`). Services refuse to start without `JWT_SECRET` / `INTERNAL_API_KEY`.
+* Postgres, Redis, elo, tournament and news ports are bound to `127.0.0.1` only.
+* Set `CORS_ORIGIN` (comma separated) to your web origin in production, and `AUTH_RATE_LIMIT_MAX=20`.
 
 ## Known gaps / next steps
 
-- The performance multiplier in elo-service uses flat KDA weights, not the
-  per-position weights from the design doc (Gold/Jungle/Mid/Exp/Roam), because
-  hero → position data isn't wired in from hero-service yet.
-- `/internal/*` routes (auth-service, elo-service, match-service) have no
-  service-to-service auth — fine on the Docker internal network for now, but
-  should get a shared API key before this goes anywhere near the public internet.
-- If match-service is briefly unreachable when matchmaking-service finds a
-  pair, the queue entries stay `MATCHED` with a `matchId` but no match record
-  gets created — no automatic retry yet, so a moderator would need to create
-  it manually via `POST /matches`.
-- team-service, tournament-service, news-service, notification-service, and
-  hero-service's sync job are still skeletons — see the "Services" table above.
+- The performance multiplier uses flat KDA weights (no per-position weights yet; needs hero -> position data).
+- KDA is self-reported by each player; there is no screenshot evidence yet (`screenshotUrl` is unused).
+- All services share one HS256 `JWT_SECRET`; consider RS256 (auth signs, others verify) later.
+- Team members are added by the captain without the invitee's consent (no invite flow yet).
+- The web client talks to each service port directly; put an API gateway / reverse proxy in front for production.
+- tournament-service and news-service are still skeletons.

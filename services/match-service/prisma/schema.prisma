@@ -70,6 +70,8 @@ model MatchResult {
   submittedBy   String
   status        ResultStatus @default(PENDING)
   submittedAt   DateTime     @default(now())
+  // Set once elo-service has confirmed it applied this result (a retry job re-sends until then).
+  eloAppliedAt  DateTime?
 
   review ModeratorReview?
 
@@ -83,6 +85,8 @@ model ModeratorReview {
   moderatorId   String
   decision      ResultStatus
   notes         String?
+  // The winner the moderator/admin chose (needed when the two players disagreed).
+  winnerId      String?
   reviewedAt    DateTime     @default(now())
 
   @@map("moderator_reviews")
@@ -100,5 +104,6 @@ model MatchPlayerStat {
   heroId    String?
   createdAt DateTime @default(now())
 
+  @@unique([matchId, userId])
   @@map("match_player_stats")
 }

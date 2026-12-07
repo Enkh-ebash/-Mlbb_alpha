@@ -7,6 +7,7 @@ import {
   eloDelta,
   weightedScore,
   performanceMultiplier,
+  applyMultiplier,
   updateBaseline,
 } from "../services/elo-math";
 
@@ -37,80 +38,104 @@ async function getBaseline() {
   });
 }
 
-async function applyForPlayer(params: {
-  userId: string;
-  opponentId: string;
-  won: boolean;
-  matchId: string;
-  stat?: PlayerStatInput;
-}) {
-  const { userId, opponentId, won, matchId, stat } = params;
-
-  const [myElo, opponentElo] = await Promise.all([getUserElo(userId), getUserElo(opponentId)]);
-
-  const expected = expectedScore(myElo, opponentElo);
-  const actual = won ? 1 : 0;
-  const baseDelta = eloDelta(BASE_K, actual, expected);
-
-  let multiplier = 1;
-  if (stat) {
-    const baseline = await getBaseline();
-    const score = weightedScore(stat.kills, stat.deaths, stat.assists);
-    multiplier = performanceMultiplier(score, baseline.avgWeightedScore, stat.isMvp);
-
-    const updated = updateBaseline(baseline.avgWeightedScore, baseline.sampleSize, score);
-    await prisma.performanceBaseline.update({
-      where: { key: BASELINE_KEY },
-      data: { avgWeightedScore: updated.avg, sampleSize: updated.sampleSize },
-    });
-  }
-
-  const finalDelta = Math.round(baseDelta * multiplier);
-  const newElo = Math.max(0, myElo + finalDelta);
-
-  await setUserElo(userId, newElo);
-
-  await prisma.eloHistory.create({
-    data: { userId, matchId, eloBefore: myElo, eloAfter: newElo, delta: finalDelta },
-  });
-
-  return { userId, eloBefore: myElo, eloAfter: newElo, delta: finalDelta, multiplier };
-}
-
+/**
+ * POST /internal/apply-result — idempotent per matchId.
+ *
+ * 1. Validate (winner must be one of the two players).
+ * 2. Read both Elo values ONCE (so one player's write can't leak into the other's calculation).
+ * 3. Compute both deltas from the same snapshot.
+ * 4. "Claim" the match by inserting both EloHistory rows in one transaction. The
+ *    @@unique([matchId, userId]) constraint makes a second/concurrent call fail with
+ *    P2002 -> we answer 200 { alreadyApplied: true } and change nothing.
+ * 5. Write the new ratings to auth-service. If that fails, the claim is rolled back
+ *    so the caller can safely retry.
+ */
 export async function applyResult(req: Request, res: Response) {
   const { matchId, winnerId, playerAId, playerBId, stats } = req.body as ApplyResultBody;
 
   if (!matchId || !winnerId || !playerAId || !playerBId) {
     return res.status(400).json({ error: "matchId, winnerId, playerAId, playerBId are required" });
   }
+  if (playerAId === playerBId) {
+    return res.status(400).json({ error: "playerAId and playerBId must differ" });
+  }
+  if (winnerId !== playerAId && winnerId !== playerBId) {
+    return res.status(400).json({ error: "winnerId must be playerAId or playerBId" });
+  }
 
-  const statByUser = new Map((stats ?? []).map((s) => [s.userId, s]));
+  const already = await prisma.eloHistory.findFirst({ where: { matchId } });
+  if (already) return res.json({ matchId, alreadyApplied: true });
+
+  const statByUser = new Map((Array.isArray(stats) ? stats : []).map((s) => [s.userId, s]));
 
   try {
-    // Ensure the baseline row exists BEFORE the two applyForPlayer calls run
-    // concurrently below — otherwise both can race to INSERT the same "global"
-    // key at once, and Postgres rejects the loser with a unique constraint
-    // error (P2002), silently dropping that player's Elo update.
-    await getBaseline();
+    const [eloA, eloB] = await Promise.all([getUserElo(playerAId), getUserElo(playerBId)]);
+    const baseline = await getBaseline();
 
-    const [resultA, resultB] = await Promise.all([
-      applyForPlayer({
-        userId: playerAId,
-        opponentId: playerBId,
-        won: winnerId === playerAId,
-        matchId,
-        stat: statByUser.get(playerAId),
-      }),
-      applyForPlayer({
-        userId: playerBId,
-        opponentId: playerAId,
-        won: winnerId === playerBId,
-        matchId,
-        stat: statByUser.get(playerBId),
-      }),
-    ]);
+    const players = [
+      { userId: playerAId, before: eloA, opponentElo: eloB },
+      { userId: playerBId, before: eloB, opponentElo: eloA },
+    ].map((p) => {
+      const won = winnerId === p.userId;
+      const baseDelta = eloDelta(BASE_K, won ? 1 : 0, expectedScore(p.before, p.opponentElo));
+      const stat = statByUser.get(p.userId);
 
-    return res.json({ matchId, players: [resultA, resultB] });
+      let multiplier = 1;
+      let score: number | null = null;
+      if (stat) {
+        score = weightedScore(stat.kills, stat.deaths, stat.assists);
+        multiplier = performanceMultiplier(score, baseline.avgWeightedScore, stat.isMvp === true);
+      }
+
+      const delta = applyMultiplier(baseDelta, multiplier, won);
+      const after = Math.max(0, p.before + delta);
+      return { userId: p.userId, eloBefore: p.before, eloAfter: after, delta, multiplier, score };
+    });
+
+    // Claim the match (idempotency barrier).
+    try {
+      await prisma.$transaction([
+        ...players.map((p) =>
+          prisma.eloHistory.create({
+            data: { userId: p.userId, matchId, eloBefore: p.eloBefore, eloAfter: p.eloAfter, delta: p.delta },
+          })
+        ),
+      ]);
+    } catch (err) {
+      if ((err as { code?: string })?.code === "P2002") {
+        return res.json({ matchId, alreadyApplied: true });
+      }
+      throw err;
+    }
+
+    try {
+      await Promise.all(players.map((p) => setUserElo(p.userId, p.eloAfter)));
+    } catch (err) {
+      // Roll the claim back so a retry can apply the result cleanly.
+      await prisma.eloHistory.deleteMany({ where: { matchId } }).catch(() => undefined);
+      throw err;
+    }
+
+    // Update the rolling baseline once, sequentially, after the Elo is safely written.
+    let avg = baseline.avgWeightedScore;
+    let n = baseline.sampleSize;
+    for (const p of players) {
+      if (p.score === null) continue;
+      const u = updateBaseline(avg, n, p.score);
+      avg = u.avg;
+      n = u.sampleSize;
+    }
+    if (n !== baseline.sampleSize) {
+      await prisma.performanceBaseline.update({
+        where: { key: BASELINE_KEY },
+        data: { avgWeightedScore: avg, sampleSize: n },
+      });
+    }
+
+    return res.json({
+      matchId,
+      players: players.map(({ score: _s, ...rest }) => rest),
+    });
   } catch (err) {
     console.error("elo-service: failed to apply result:", err);
     return res.status(502).json({ error: "Failed to apply result (auth-service unreachable?)" });

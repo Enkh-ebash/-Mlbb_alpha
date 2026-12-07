@@ -17,6 +17,8 @@ const NAV_ITEMS = [
 export function NavBar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const isStaff = user?.role === "ADMIN" || user?.role === "MODERATOR";
+  const items = isStaff ? [...NAV_ITEMS, { href: "/admin", label: "Admin" }] : NAV_ITEMS;
 
   return (
     <header className="border-b border-white/10 bg-surface">
@@ -26,7 +28,7 @@ export function NavBar() {
         </Link>
 
         <nav className="hidden gap-1 md:flex">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const active = pathname === item.href;
             return (
               <Link

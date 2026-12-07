@@ -12,6 +12,7 @@ enum QueueStatus {
   SEARCHING
   MATCHED
   CANCELLED
+  DONE // the match this entry produced has finished (COMPLETED / DISPUTED / CANCELLED)
 }
 
 model QueueEntry {
@@ -23,6 +24,10 @@ model QueueEntry {
   matchedWith String?
   matchId     String?
   matchedAt   DateTime?
+  // Heartbeat: refreshed every time the client polls /status. Stale SEARCHING entries are cancelled.
+  lastSeenAt   DateTime    @default(now())
+  // false until match-service has confirmed the match record exists (the job retries until true).
+  matchCreated Boolean     @default(false)
 
   @@map("queue_entries")
 }

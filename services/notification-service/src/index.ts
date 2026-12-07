@@ -14,14 +14,14 @@ process.on("unhandledRejection", (err) => {
 const app = express();
 const PORT = process.env.PORT || 4009;
 
-app.use(cors());
-app.use(express.json());
+app.use(cors({ origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") }));
+app.use(express.json({ limit: "20kb" }));
 
 app.get("/health", (_req, res) => res.json({ service: "notification-service", status: "ok" }));
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  cors: { origin: "*" },
+  cors: { origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") },
 });
 attachChat(io);
 

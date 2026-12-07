@@ -5,17 +5,21 @@ import { z } from "zod";
 import { prisma } from "../config/db";
 import { AuthedRequest } from "../middleware/auth.middleware";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_me";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is required");
+}
 const TOKEN_TTL = "7d";
 
 function signToken(userId: string) {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: TOKEN_TTL });
+  return jwt.sign({ userId }, JWT_SECRET as string, { expiresIn: TOKEN_TTL, algorithm: "HS256" });
 }
 
 const registerSchema = z.object({
-  username: z.string().min(3).max(24),
-  email: z.string().email(),
-  password: z.string().min(8),
+  username: z.string().trim().min(3).max(24),
+  email: z.string().trim().toLowerCase().email().max(254),
+  // bcrypt only uses the first 72 bytes — cap it so long inputs can't be used for DoS.
+  password: z.string().min(8).max(72),
 });
 
 export async function register(req: AuthedRequest, res: Response) {
@@ -26,13 +30,19 @@ export async function register(req: AuthedRequest, res: Response) {
   const { username, email, password } = parsed.data;
 
   const existing = await prisma.user.findFirst({
-    where: { OR: [{ email }, { username }] },
+    where: {
+      OR: [
+        { email: { equals: email, mode: "insensitive" } },
+        { username: { equals: username, mode: "insensitive" } },
+      ],
+    },
   });
   if (existing) {
     return res.status(409).json({ error: "Username or email already in use" });
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
+  // A concurrent duplicate registration hits the unique index -> P2002 -> 409 (errorHandler).
   const user = await prisma.user.create({
     data: { username, email, passwordHash },
   });
@@ -45,9 +55,13 @@ export async function register(req: AuthedRequest, res: Response) {
 }
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1).max(72),
 });
+
+// Compared against when the email is unknown, so response time doesn't reveal
+// whether an account exists.
+const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 12);
 
 export async function login(req: AuthedRequest, res: Response) {
   const parsed = loginSchema.safeParse(req.body);
@@ -56,13 +70,10 @@ export async function login(req: AuthedRequest, res: Response) {
   }
   const { email, password } = parsed.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return res.status(401).json({ error: "Invalid email or password" });
-  }
-
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
+  // findFirst + insensitive: accounts created before emails were normalised still work.
+  const user = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
+  const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !valid) {
     return res.status(401).json({ error: "Invalid email or password" });
   }
 
@@ -86,9 +97,9 @@ export async function me(req: AuthedRequest, res: Response) {
 }
 
 const mlbbLinkSchema = z.object({
-  mlbbId: z.string().min(1),
-  zoneId: z.string().min(1),
-  inGameName: z.string().min(1),
+  mlbbId: z.string().trim().regex(/^\d{5,15}$/, "mlbbId must be 5-15 digits"),
+  zoneId: z.string().trim().regex(/^\d{3,8}$/, "zoneId must be 3-8 digits"),
+  inGameName: z.string().trim().min(1).max(32),
 });
 
 export async function linkMlbbProfile(req: AuthedRequest, res: Response) {
@@ -97,6 +108,14 @@ export async function linkMlbbProfile(req: AuthedRequest, res: Response) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
   const { mlbbId, zoneId, inGameName } = parsed.data;
+
+  // One MLBB account may only be linked to one platform account (anti-smurf).
+  const taken = await prisma.mlbbProfile.findFirst({
+    where: { mlbbId, zoneId, NOT: { userId: req.userId! } },
+  });
+  if (taken) {
+    return res.status(409).json({ error: "This MLBB account is already linked to another user" });
+  }
 
   const profile = await prisma.mlbbProfile.upsert({
     where: { userId: req.userId! },
@@ -107,11 +126,16 @@ export async function linkMlbbProfile(req: AuthedRequest, res: Response) {
   return res.json(profile);
 }
 
+export async function getUsersCountPublic(_req: AuthedRequest, res: Response) {
+  const count = await prisma.user.count();
+  return res.json({ count });
+}
+
 export async function getLeaderboard(req: AuthedRequest, res: Response) {
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
 
   const users = await prisma.user.findMany({
-    orderBy: { eloRating: "desc" },
+    orderBy: [{ eloRating: "desc" }, { createdAt: "asc" }],
     take: limit,
     select: { id: true, username: true, eloRating: true, avatarUrl: true },
   });

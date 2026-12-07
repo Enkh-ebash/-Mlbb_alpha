@@ -10,15 +10,20 @@ import {
   getMatchesCount,
 } from "../controllers/match.controller";
 import { requireAuth, requireModerator } from "../middleware/auth.middleware";
+import { wrap } from "../middleware/async";
 
 export const matchRouter = Router();
 
-matchRouter.post("/", requireAuth, createMatch);
-matchRouter.get("/stats/count", getMatchesCount);
-matchRouter.get("/stats/user/:id", getUserStats);
-matchRouter.get("/:id", requireAuth, getMatch);
-matchRouter.patch("/:id/room-code", requireAuth, setRoomCode);
-matchRouter.post("/:id/result", requireAuth, submitResult);
+// Manual match creation is a moderator/admin tool only (players are paired by matchmaking-service).
+matchRouter.post("/", requireAuth, requireModerator, wrap(createMatch));
 
-matchRouter.get("/results/pending", requireAuth, requireModerator, listPendingResults);
-matchRouter.post("/results/:resultId/review", requireAuth, requireModerator, reviewResult);
+matchRouter.get("/stats/count", wrap(getMatchesCount));
+matchRouter.get("/stats/user/:id", wrap(getUserStats));
+
+// Admin review queue — declared before "/:id" routes for clarity.
+matchRouter.get("/results/pending", requireAuth, requireModerator, wrap(listPendingResults));
+matchRouter.post("/results/:resultId/review", requireAuth, requireModerator, wrap(reviewResult));
+
+matchRouter.get("/:id", requireAuth, wrap(getMatch));
+matchRouter.patch("/:id/room-code", requireAuth, wrap(setRoomCode));
+matchRouter.post("/:id/result", requireAuth, wrap(submitResult));

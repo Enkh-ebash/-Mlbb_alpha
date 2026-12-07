@@ -17,10 +17,12 @@ model EloHistory {
   delta     Int
   createdAt DateTime @default(now())
 
+  // A player's Elo may change at most once per match (idempotency barrier).
+  @@unique([matchId, userId])
   @@map("elo_history")
 }
 
-// Rolling average "weighted KDA score" used to judge whether a player's
+// Running mean of the "weighted KDA score" used to judge whether a player's
 // performance in a given match was above or below normal. One row per
 // position once hero-service can tell us positions; for now everything
 // shares the "global" key.

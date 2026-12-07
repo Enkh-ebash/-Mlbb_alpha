@@ -36,8 +36,13 @@ export function ChatPanel({ token, matchId, selfUserId }: ChatPanelProps) {
       setMessages((prev) => [...prev, msg]);
     });
     socket.on("chat_error", (msg: string) => setError(msg));
+    socket.on("connect_error", () => setError("Чат сервертэй холбогдож чадсангүй."));
 
-    socket.emit("join", matchId);
+    // Emit on EVERY (re)connect: the server forgets rooms when a socket reconnects.
+    socket.on("connect", () => {
+      setError(null);
+      socket.emit("join", matchId);
+    });
 
     return () => {
       socket.disconnect();
@@ -50,14 +55,14 @@ export function ChatPanel({ token, matchId, selfUserId }: ChatPanelProps) {
       setRemainingMs((r) => (r !== null ? Math.max(0, r - 1000) : r));
     }, 1000);
     return () => clearInterval(interval);
-  }, [remainingMs !== null]);
+  }, [remainingMs !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages]);
 
   function send() {
-    if (!draft.trim() || !socketRef.current) return;
+    if (!draft.trim() || !socketRef.current || expired) return;
     socketRef.current.emit("message", { matchId, text: draft });
     setDraft("");
   }

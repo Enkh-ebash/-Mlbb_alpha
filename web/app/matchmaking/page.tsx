@@ -9,7 +9,7 @@ import { Button } from "@/components/Button";
 import { ChatPanel } from "@/components/ChatPanel";
 
 type QueueState = "IDLE" | "SEARCHING" | "MATCHED";
-type ResultState = "NONE" | "WAITING_FOR_OPPONENT" | "APPROVED" | "DISPUTED";
+type ResultState = "NONE" | "WAITING_FOR_OPPONENT" | "APPROVED" | "PENDING_REVIEW" | "DISPUTED";
 
 interface MatchInfo {
   id: string;
@@ -44,9 +44,75 @@ export default function MatchmakingPage() {
   const stopPolling = useCallback(() => {
     if (pollRef.current) clearInterval(pollRef.current);
     if (timerRef.current) clearInterval(timerRef.current);
+    pollRef.current = null;
+    timerRef.current = null;
   }, []);
 
   useEffect(() => stopPolling, [stopPolling]);
+
+  const loadMatch = useCallback(
+    async (t: string, matchId: string, opponentId: string) => {
+      const m = await api.match.get(t, matchId);
+      setMatch({ id: m.id, roomCode: m.roomCode, status: m.status, opponentId });
+      setQueueState("MATCHED");
+    },
+    []
+  );
+
+  /** Polls /status every 3s. The poll doubles as the heartbeat that keeps our queue entry alive. */
+  const startPolling = useCallback(
+    (t: string, queuedAt?: string) => {
+      stopPolling();
+      const started = queuedAt ? new Date(queuedAt).getTime() : Date.now();
+      setWaitedSeconds(Math.max(0, Math.floor((Date.now() - started) / 1000)));
+      timerRef.current = setInterval(() => setWaitedSeconds((s) => s + 1), 1000);
+
+      let inFlight = false;
+      pollRef.current = setInterval(async () => {
+        if (inFlight) return; // never overlap requests
+        inFlight = true;
+        try {
+          const status = await api.matchmaking.status(t);
+          if (!pollRef.current) return; // cancelled while the request was in flight
+          if (status.status === "MATCHED" && status.matchId && status.matchedWith) {
+            stopPolling();
+            await loadMatch(t, status.matchId, status.matchedWith);
+          } else if (status.status === "IDLE") {
+            stopPolling();
+            setQueueState("IDLE");
+          }
+        } catch {
+          // transient poll failure — try again on the next tick
+        } finally {
+          inFlight = false;
+        }
+      }, 3000);
+    },
+    [stopPolling, loadMatch]
+  );
+
+  // Restore state after a page reload: we may still be SEARCHING or MATCHED on the server.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    api.matchmaking
+      .status(token)
+      .then(async (status) => {
+        if (cancelled) return;
+        if (status.status === "SEARCHING") {
+          setQueueState("SEARCHING");
+          startPolling(token, status.queuedAt);
+        } else if (status.status === "MATCHED" && status.matchId && status.matchedWith) {
+          await loadMatch(token, status.matchId, status.matchedWith);
+        }
+      })
+      .catch(() => {
+        /* stay IDLE */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, startPolling, loadMatch]);
 
   async function handleJoinQueue() {
     if (!token) return;
@@ -54,28 +120,7 @@ export default function MatchmakingPage() {
     try {
       await api.matchmaking.joinQueue(token);
       setQueueState("SEARCHING");
-      setWaitedSeconds(0);
-
-      timerRef.current = setInterval(() => setWaitedSeconds((s) => s + 1), 1000);
-
-      pollRef.current = setInterval(async () => {
-        try {
-          const status = await api.matchmaking.status(token);
-          if (status.status === "MATCHED" && status.matchId) {
-            stopPolling();
-            const m = await api.match.get(token, status.matchId);
-            setMatch({
-              id: m.id,
-              roomCode: m.roomCode,
-              status: m.status,
-              opponentId: m.playerAId === status.matchedWith ? m.playerAId : m.playerBId,
-            });
-            setQueueState("MATCHED");
-          }
-        } catch {
-          // transient poll failure — try again on the next tick
-        }
-      }, 3000);
+      startPolling(token);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Queue-д орж чадсангүй.");
     }
@@ -86,6 +131,8 @@ export default function MatchmakingPage() {
     stopPolling();
     try {
       await api.matchmaking.leaveQueue(token);
+    } catch {
+      // 404 = the matcher already paired us; the restore effect / next visit will pick the match up
     } finally {
       setQueueState("IDLE");
     }
@@ -122,7 +169,8 @@ export default function MatchmakingPage() {
     }
   }
 
-  const lobbyClosed = resultState === "APPROVED" || resultState === "DISPUTED";
+  const lobbyClosed =
+    resultState === "APPROVED" || resultState === "DISPUTED" || resultState === "PENDING_REVIEW";
 
   return (
     <div className="min-h-screen bg-bg">
@@ -225,14 +273,35 @@ export default function MatchmakingPage() {
                 </p>
               )}
 
+              {resultState === "PENDING_REVIEW" && (
+                <p className="mt-2 text-sm text-teal">
+                  Хоёулаа тохирлоо — үр дүнг admin баталгаажуулна. Лобби хаагдлаа.
+                </p>
+              )}
+
               {resultState === "DISPUTED" && (
                 <p className="mt-2 text-sm text-coral">
-                  Хоёр талын мэдээлэл зөрчилдлөө — moderator шалгах хүртэл хүлээнэ үү. Лобби
+                  Хоёр талын мэдээлэл зөрчилдлөө — admin шалгах хүртэл хүлээнэ үү. Лобби
                   хаагдлаа.
                 </p>
               )}
 
               {resultError && <p className="mt-3 text-sm text-coral">{resultError}</p>}
+
+              {lobbyClosed && (
+                <div className="mt-4">
+                  <Button
+                    onClick={() => {
+                      setMatch(null);
+                      setResultState("NONE");
+                      setRoomCodeInput("");
+                      setQueueState("IDLE");
+                    }}
+                  >
+                    Шинэ тоглолт хайх
+                  </Button>
+                </div>
+              )}
             </div>
 
             {!lobbyClosed && <ChatPanel token={token} matchId={match.id} selfUserId={user.id} />}

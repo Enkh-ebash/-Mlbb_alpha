@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { applyResult } from "../controllers/elo.controller";
+import { requireInternalAuth } from "../middleware/internal-auth";
+import { wrap } from "../middleware/async";
 
-// Reachable only from other services on the Docker internal network (see the
-// same note in auth-service's internal.routes.ts about adding a shared key).
+// Service-to-service only: requires the shared x-internal-key header.
 export const internalRouter = Router();
 
-internalRouter.post("/apply-result", applyResult);
+internalRouter.use(requireInternalAuth);
+internalRouter.post("/apply-result", wrap(applyResult));

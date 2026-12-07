@@ -1,12 +1,15 @@
 import { Router } from "express";
-import { getUserElo, setUserElo, getUsersCount } from "../controllers/internal.controller";
+import { getUserElo, setUserElo, getUsersCount, lookupUsers } from "../controllers/internal.controller";
+import { requireInternalAuth } from "../middleware/internal-auth";
+import { wrap } from "../middleware/async";
 
-// NOTE: these routes are meant to be reachable only from other services on the
-// Docker internal network (no public port should ever expose them directly in
-// production). For a stronger guarantee later, add a shared internal API key
-// checked via middleware here.
+// Service-to-service only. Every route requires the shared x-internal-key header,
+// and docker-compose does not publish this port beyond localhost.
 export const internalRouter = Router();
 
-internalRouter.get("/users/:id", getUserElo);
-internalRouter.patch("/users/:id/elo", setUserElo);
-internalRouter.get("/stats/users-count", getUsersCount);
+internalRouter.use(requireInternalAuth);
+
+internalRouter.get("/users/:id", wrap(getUserElo));
+internalRouter.patch("/users/:id/elo", wrap(setUserElo));
+internalRouter.get("/stats/users-count", wrap(getUsersCount));
+internalRouter.get("/users-lookup", wrap(lookupUsers));

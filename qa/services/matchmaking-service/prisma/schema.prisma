@@ -1,0 +1,33 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QueueStatus {
+  SEARCHING
+  MATCHED
+  CANCELLED
+  DONE // the match this entry produced has finished (COMPLETED / DISPUTED / CANCELLED)
+}
+
+model QueueEntry {
+  id          String      @id @default(uuid())
+  userId      String
+  mmr         Int
+  status      QueueStatus @default(SEARCHING)
+  queuedAt    DateTime    @default(now())
+  matchedWith String?
+  matchId     String?
+  matchedAt   DateTime?
+  // Heartbeat: refreshed every time the client polls /status. Stale SEARCHING entries are cancelled.
+  lastSeenAt   DateTime    @default(now())
+  // false until match-service has confirmed the match record exists (the job retries until true).
+  matchCreated Boolean     @default(false)
+
+  @@map("queue_entries")
+}

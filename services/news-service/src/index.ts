@@ -12,8 +12,8 @@ process.on("unhandledRejection", (err) => {
 const app = express();
 const PORT = process.env.PORT || 4008;
 
-app.use(cors());
-app.use(express.json());
+app.use(cors({ origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") }));
+app.use(express.json({ limit: "20kb" }));
 
 app.get("/health", (_req, res) => res.json({ service: "news-service", status: "ok" }));
 

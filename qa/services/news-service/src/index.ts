@@ -1,0 +1,24 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+
+// Without this, an unhandled promise rejection in any async route handler
+// (e.g. a Prisma error) crashes the whole process instead of just failing
+// that one request.
+process.on("unhandledRejection", (err) => {
+  console.error("Unhandled rejection:", err);
+});
+
+const app = express();
+const PORT = process.env.PORT || 4008;
+
+app.use(cors({ origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") }));
+app.use(express.json({ limit: "20kb" }));
+
+app.get("/health", (_req, res) => res.json({ service: "news-service", status: "ok" }));
+
+// TODO: mount routes here as this service is filled in
+
+app.listen(PORT, () => {
+  console.log(`news-service listening on port ${PORT}`);
+});

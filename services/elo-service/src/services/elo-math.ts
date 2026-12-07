@@ -8,22 +8,26 @@ export function eloDelta(k: number, actualScore: number, expected: number): numb
   return k * (actualScore - expected);
 }
 
+function clampStat(n: unknown): number {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 0) return 0;
+  return Math.min(v, 99);
+}
+
 /**
  * Simple KDA-based "weighted score" for one player in one match.
- * NOTE: this does not yet apply per-position weights (Gold/Jungle/Mid/Exp/Roam)
- * from the design doc — that needs hero-service to tell us each hero's
- * position, which isn't wired up yet. Everything currently uses flat weights
- * (kills=1, assists=1, deaths=1). Swap this out once hero-service exposes
- * hero -> position and pass the position in from match-service.
+ * NOTE: no per-position weights yet (needs hero -> position data from hero-service).
+ * Inputs are sanitised so a bad value can never produce NaN / Infinity.
  */
 export function weightedScore(kills: number, deaths: number, assists: number): number {
-  return (kills + assists) / Math.max(1, deaths);
+  return (clampStat(kills) + clampStat(assists)) / Math.max(1, clampStat(deaths));
 }
 
 const MULTIPLIER_MIN = 0.6;
 const MULTIPLIER_MAX = 1.4;
 const MVP_BONUS = 0.1;
 
+/** Performance multiplier in [0.6, 1.4]; > 1 means "played better than the average player". */
 export function performanceMultiplier(
   playerWeightedScore: number,
   baselineAvg: number,
@@ -35,7 +39,18 @@ export function performanceMultiplier(
   return Math.min(MULTIPLIER_MAX, Math.max(MULTIPLIER_MIN, multiplier));
 }
 
-/** Exponential-moving-average update of the rolling baseline. */
+/**
+ * Applies the performance multiplier to a base Elo delta.
+ * Winners: good performance => bigger gain.
+ * Losers:  good performance => SMALLER loss (the multiplier is inverted), bad performance => bigger loss.
+ * (Previously the same multiplier was applied to losses, which punished good play.)
+ */
+export function applyMultiplier(baseDelta: number, multiplier: number, won: boolean): number {
+  const m = won ? multiplier : 2 - multiplier;
+  return Math.round(baseDelta * m);
+}
+
+/** Running (cumulative) mean of the weighted score across all samples. */
 export function updateBaseline(
   currentAvg: number,
   currentSampleSize: number,
