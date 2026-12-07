@@ -1,92 +1,120 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<testsuites name="vitest tests" tests="38" failures="0" errors="0" time="46.155">
-    <testsuite name="tests/auth.test.ts" timestamp="2026-10-21T08:13:14.925Z" hostname="LAPTOP-09ODBRVP" tests="12" failures="0" errors="0" skipped="0" time="3.1536193">
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; амжилттай бүртгэл: токен ба хэрэглэгч буцаана" time="0.3733926">
+<testsuites name="vitest tests" tests="51" failures="0" errors="0" time="56.494">
+    <testsuite name="tests/auth.test.ts" timestamp="2026-12-02T18:56:50.033Z" hostname="LAPTOP-09ODBRVP" tests="12" failures="0" errors="0" skipped="0" time="4.4609524">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; амжилттай бүртгэл: токен ба хэрэглэгч буцаана" time="0.7018292">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; нууц үг хариунд ил гарахгүй" time="0.3342357">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; нууц үг хариунд ил гарахгүй" time="0.4181086">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; давхар username/email-ийг татгалзана" time="0.3075541">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; давхар username/email-ийг татгалзана" time="0.4133751">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: богино нууц үг → 400" time="0.0053374">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: богино нууц үг → 400" time="0.0090145">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: буруу имэйл → 400" time="0.006129">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: буруу имэйл → 400" time="0.0054063">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: богино username → 400" time="0.0056263">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: богино username → 400" time="0.0054198">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: хоосон бие → 400" time="0.0083247">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; валидаци: хоосон бие → 400" time="0.0089558">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; зөв нууц үгээр нэвтэрнэ" time="0.6003906">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; зөв нууц үгээр нэвтэрнэ" time="0.9344842">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; буруу нууц үгээр нэвтрэхгүй (401)" time="0.8225324">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; буруу нууц үгээр нэвтрэхгүй (401)" time="0.8925019">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; /auth/me: токенгүй 401, хуурамч токен 401, зөв токен 200" time="0.356429">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; /auth/me: токенгүй 401, хуурамч токен 401, зөв токен 200" time="0.5674361">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; шинэ тоглогчийн Elo = 1000" time="0.323027">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; шинэ тоглогчийн Elo = 1000" time="0.4904594">
         </testcase>
-        <testcase classname="tests/auth.test.ts" name="auth-service &gt; leaderboard нийтэд нээлттэй, limit-ийг хүндэтгэнэ" time="0.0074914">
-        </testcase>
-    </testsuite>
-    <testsuite name="tests/health.test.ts" timestamp="2026-10-21T08:13:14.932Z" hostname="LAPTOP-09ODBRVP" tests="9" failures="0" errors="0" skipped="0" time="0.1759015">
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; auth (4001) хариу өгнө" time="0.0758658">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; matchmaking (4002) хариу өгнө" time="0.0097431">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; elo (4003) хариу өгнө" time="0.0128277">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; match (4004) хариу өгнө" time="0.018988">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; hero (4005) хариу өгнө" time="0.0135023">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; team (4006) хариу өгнө" time="0.0099995">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; tournament (4007) хариу өгнө" time="0.0102675">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; news (4008) хариу өгнө" time="0.0100175">
-        </testcase>
-        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; notification (4009) хариу өгнө" time="0.012157">
+        <testcase classname="tests/auth.test.ts" name="auth-service &gt; leaderboard нийтэд нээлттэй, limit-ийг хүндэтгэнэ" time="0.0095665">
         </testcase>
     </testsuite>
-    <testsuite name="tests/match-flow.test.ts" timestamp="2026-10-21T08:13:14.936Z" hostname="LAPTOP-09ODBRVP" tests="6" failures="0" errors="0" skipped="1" time="24.4477601">
-        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; хоёр тоглогч хосолж, матч үүснэ" time="4.0599903">
+    <testsuite name="tests/elo-math.test.ts" timestamp="2026-12-02T18:56:50.042Z" hostname="LAPTOP-09ODBRVP" tests="13" failures="0" errors="0" skipped="0" time="0.0200569">
+        <testcase classname="tests/elo-math.test.ts" name="expectedScore &gt; ижил рейтингтэй тоглогчдын оноо 0.5 байна" time="0.00392">
         </testcase>
-        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; оролцогч өрөөний код оруулна" time="5.3129266">
+        <testcase classname="tests/elo-math.test.ts" name="expectedScore &gt; өндөр рейтингтэй тоглогчийн магадлал өндөр байна" time="0.0013121">
         </testcase>
-        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; гуравдагч этгээд санал өгөх боломжгүй (403)" time="5.5859698">
+        <testcase classname="tests/elo-math.test.ts" name="expectedScore &gt; хоёр тоглогчийн онооны нийлбэр 1 байна" time="0.0010742">
         </testcase>
-        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; ижил санал → автоматаар батлагдаж, Elo ялагчид нэмэгдэж, ялагдагчид буурна" time="5.5109788">
+        <testcase classname="tests/elo-math.test.ts" name="eloDelta &gt; ялсан тоглогч рейтинг нэмнэ" time="0.0008173">
         </testcase>
-        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; хаагдсан матчид дахин санал өгөх 409" time="3.9752137">
+        <testcase classname="tests/elo-math.test.ts" name="eloDelta &gt; ялагдсан тоглогч рейтингээ алдана" time="0.0005721">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="weightedScore &gt; KDA үзүүлэлтийг зөв тооцно" time="0.0006003">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="weightedScore &gt; үхэл 0 байсан ч хуваах алдаа гарахгүй" time="0.0004784">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="performanceMultiplier &gt; дундаж үзүүлэлттэй тоглогчийн үржүүлэгч 1 байна" time="0.0010052">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="performanceMultiplier &gt; MVP тоглогч нэмэлт бонус авна" time="0.0010521">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="performanceMultiplier &gt; үржүүлэгч 0.6-аас бага болохгүй" time="0.0004417">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="performanceMultiplier &gt; үржүүлэгч 1.4-өөс их болохгүй" time="0.0004462">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="updateBaseline &gt; шинэ үзүүлэлтээр дундаж утгыг шинэчилнэ" time="0.0016665">
+        </testcase>
+        <testcase classname="tests/elo-math.test.ts" name="updateBaseline &gt; эхний өгөгдлийг зөв бүртгэнэ" time="0.0003904">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/health.test.ts" timestamp="2026-12-02T18:56:50.048Z" hostname="LAPTOP-09ODBRVP" tests="9" failures="0" errors="0" skipped="0" time="0.2396294">
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; auth (4001) хариу өгнө" time="0.1002717">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; matchmaking (4002) хариу өгнө" time="0.0156659">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; elo (4003) хариу өгнө" time="0.0212624">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; match (4004) хариу өгнө" time="0.0151989">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; hero (4005) хариу өгнө" time="0.0126066">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; team (4006) хариу өгнө" time="0.0107859">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; tournament (4007) хариу өгнө" time="0.0193111">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; news (4008) хариу өгнө" time="0.0153506">
+        </testcase>
+        <testcase classname="tests/health.test.ts" name="SMOKE: /health бүх сервис дээр &gt; notification (4009) хариу өгнө" time="0.0252137">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/match-flow.test.ts" timestamp="2026-12-02T18:56:50.053Z" hostname="LAPTOP-09ODBRVP" tests="6" failures="0" errors="0" skipped="1" time="28.1712142">
+        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; хоёр тоглогч хосолж, матч үүснэ" time="7.7213071">
+        </testcase>
+        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; оролцогч өрөөний код оруулна" time="4.1236821">
+        </testcase>
+        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; гуравдагч этгээд санал өгөх боломжгүй (403)" time="5.8942368">
+        </testcase>
+        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; ижил санал → автоматаар батлагдаж, Elo ялагчид нэмэгдэж, ялагдагчид буурна" time="4.3746904">
+        </testcase>
+        <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; хаагдсан матчид дахин санал өгөх 409" time="6.0536012">
         </testcase>
         <testcase classname="tests/match-flow.test.ts" name="matchmaking → match → голосолт → Elo (end-to-end) &gt; санал зөрвөл маргаан → модераторын жагсаалтад гарна" time="0">
             <skipped/>
         </testcase>
     </testsuite>
-    <testsuite name="tests/matchmaking.test.ts" timestamp="2026-10-21T08:13:14.938Z" hostname="LAPTOP-09ODBRVP" tests="3" failures="0" errors="0" skipped="0" time="0.8112093">
-        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; очередь токенгүй 401" time="0.0810964">
+    <testsuite name="tests/matchmaking.test.ts" timestamp="2026-12-02T18:56:50.059Z" hostname="LAPTOP-09ODBRVP" tests="3" failures="0" errors="0" skipped="0" time="1.6051204">
+        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; очередь токенгүй 401" time="0.1167892">
         </testcase>
-        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; шинэ тоглогчийн төлөв IDLE" time="0.3296055">
+        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; шинэ тоглогчийн төлөв IDLE" time="0.805271">
         </testcase>
-        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; очередьд орно → SEARCHING, давхар орох 409, гарна → IDLE" time="0.3795808">
-        </testcase>
-    </testsuite>
-    <testsuite name="tests/security.test.ts" timestamp="2026-10-21T08:13:14.940Z" hostname="LAPTOP-09ODBRVP" tests="3" failures="0" errors="0" skipped="0" time="11.6605171">
-        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #3: /internal/* маршрут гаднаас токен/түлхүүргүйгээр хаалттай байх ёстой" time="0.4596239">
-        </testcase>
-        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #2: матчийн оролцогч биш хүн өрөөний кодыг өөрчилж болохгүй (403)" time="7.0867755">
-        </testcase>
-        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #2: оролцогч биш хүн чужой матчийн мэдээллийг харж болохгүй (403)" time="4.1116346">
+        <testcase classname="tests/matchmaking.test.ts" name="matchmaking-service &gt; очередьд орно → SEARCHING, давхар орох 409, гарна → IDLE" time="0.6610643">
         </testcase>
     </testsuite>
-    <testsuite name="tests/team-hero.test.ts" timestamp="2026-10-21T08:13:14.941Z" hostname="LAPTOP-09ODBRVP" tests="5" failures="0" errors="0" skipped="0" time="2.1993599">
-        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; баг үүсгэхэд токен шаардана (401)" time="0.085202">
+    <testsuite name="tests/security.test.ts" timestamp="2026-12-02T18:56:50.062Z" hostname="LAPTOP-09ODBRVP" tests="3" failures="0" errors="0" skipped="0" time="11.2687334">
+        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #3: /internal/* маршрут гаднаас токен/түлхүүргүйгээр хаалттай байх ёстой" time="0.750218">
         </testcase>
-        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; баг үүсгэнэ, нэр давхцахыг татгалзана" time="0.716653">
+        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #2: матчийн оролцогч биш хүн өрөөний кодыг өөрчилж болохгүй (403)" time="4.5705112">
         </testcase>
-        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; нэг тоглогч зөвхөн нэг багт байна" time="0.3393744">
+        <testcase classname="tests/security.test.ts" name="Аюулгүй байдал: илэрсэн дефектүүд &gt; #2: оролцогч биш хүн чужой матчийн мэдээллийг харж болохгүй (403)" time="5.945007">
         </testcase>
-        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; капитан биш хүн гишүүн нэмж болохгүй (403)" time="1.0176792">
+    </testsuite>
+    <testsuite name="tests/team-hero.test.ts" timestamp="2026-12-02T18:56:50.064Z" hostname="LAPTOP-09ODBRVP" tests="5" failures="0" errors="0" skipped="0" time="3.5955805">
+        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; баг үүсгэхэд токен шаардана (401)" time="0.1176661">
         </testcase>
-        <testcase classname="tests/team-hero.test.ts" name="hero-service &gt; /heroes нийтэд нээлттэй, массив буцаана" time="0.0379263">
+        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; баг үүсгэнэ, нэр давхцахыг татгалзана" time="0.8922243">
+        </testcase>
+        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; нэг тоглогч зөвхөн нэг багт байна" time="0.454545">
+        </testcase>
+        <testcase classname="tests/team-hero.test.ts" name="team-service &gt; капитан биш хүн гишүүн нэмж болохгүй (403)" time="2.0415738">
+        </testcase>
+        <testcase classname="tests/team-hero.test.ts" name="hero-service &gt; /heroes нийтэд нээлттэй, массив буцаана" time="0.0858397">
         </testcase>
     </testsuite>
 </testsuites>
