@@ -9,7 +9,7 @@ import { Button } from "@/components/Button";
 import { ChatPanel } from "@/components/ChatPanel";
 
 type QueueState = "IDLE" | "SEARCHING" | "MATCHED";
-type ResultState = "NONE" | "WAITING_FOR_OPPONENT" | "APPROVED" | "PENDING_REVIEW" | "DISPUTED";
+type ResultState = "NONE" | "WAITING_FOR_OPPONENT" | "APPROVED" | "PENDING_REVIEW" | "DISPUTED" | "CANCELLED";
 
 interface MatchInfo {
   id: string;
@@ -36,6 +36,7 @@ export default function MatchmakingPage() {
   const [resultState, setResultState] = useState<ResultState>("NONE");
   const [submittingResult, setSubmittingResult] = useState(false);
   const [resultError, setResultError] = useState<string | null>(null);
+  const [winnerId, setWinnerId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !token) router.replace("/login");
@@ -53,6 +54,12 @@ export default function MatchmakingPage() {
   const loadMatch = useCallback(
     async (t: string, matchId: string, opponentId: string) => {
       const m = await api.match.get(t, matchId);
+      if (["COMPLETED", "DISPUTED", "CANCELLED"].includes(m.status)) {
+        // That lobby is already over — don't drag the player back into it.
+        setMatch(null);
+        setQueueState("IDLE");
+        return;
+      }
       setMatch({ id: m.id, roomCode: m.roomCode, status: m.status, opponentId });
       setQueueState("MATCHED");
     },
@@ -138,6 +145,50 @@ export default function MatchmakingPage() {
     }
   }
 
+  /** Applies the server's view of the match (opponent may have reported / closed it). */
+  const applyMatchState = useCallback(
+    (m: { status: string; roomCode: string | null; result?: { status: string; winnerId: string } | null }) => {
+      if (m.status === "COMPLETED") {
+        setWinnerId(m.result?.winnerId ?? null);
+        setResultState("APPROVED");
+      } else if (m.status === "DISPUTED") {
+        setResultState((prev) => (prev === "PENDING_REVIEW" ? prev : "DISPUTED"));
+      } else if (m.status === "CANCELLED") {
+        setResultState("CANCELLED");
+      }
+      setMatch((prev) => (prev ? { ...prev, roomCode: m.roomCode ?? prev.roomCode, status: m.status } : prev));
+    },
+    []
+  );
+
+  const matchId = match?.id;
+  const lobbyOver =
+    resultState === "APPROVED" ||
+    resultState === "DISPUTED" ||
+    resultState === "PENDING_REVIEW" ||
+    resultState === "CANCELLED";
+
+  // While a lobby is open keep checking it: the player who reported FIRST must learn the
+  // outcome when the opponent reports (before this they waited forever), and the room code
+  // typed by the opponent shows up too.
+  useEffect(() => {
+    if (!token || !matchId || lobbyOver) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const m = await api.match.get(token, matchId);
+        if (!stopped) applyMatchState(m);
+      } catch {
+        /* transient */
+      }
+    };
+    const t = setInterval(tick, 3000);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
+  }, [token, matchId, lobbyOver, applyMatchState]);
+
   async function handleSaveRoomCode() {
     if (!token || !match || !roomCodeInput.trim()) return;
     setSavingRoomCode(true);
@@ -161,16 +212,22 @@ export default function MatchmakingPage() {
       const res = await api.match.submitResult(token, match.id, { winnerId });
       setResultState(res.status);
     } catch (err) {
-      setResultError(
-        err instanceof ApiError ? err.message : "Сервертэй холбогдож чадсангүй."
-      );
+      if (err instanceof ApiError && err.status === 409) {
+        // Opponent already finished the lobby — show the real outcome instead of an error.
+        try {
+          applyMatchState(await api.match.get(token, match.id));
+        } catch {
+          setResultError(err.message);
+        }
+      } else {
+        setResultError(err instanceof ApiError ? err.message : "Сервертэй холбогдож чадсангүй.");
+      }
     } finally {
       setSubmittingResult(false);
     }
   }
 
-  const lobbyClosed =
-    resultState === "APPROVED" || resultState === "DISPUTED" || resultState === "PENDING_REVIEW";
+  const lobbyClosed = lobbyOver;
 
   return (
     <div className="min-h-screen bg-bg">
@@ -269,7 +326,14 @@ export default function MatchmakingPage() {
 
               {resultState === "APPROVED" && (
                 <p className="mt-2 text-sm text-teal">
-                  Хоёулаа тохирсон тул автоматаар баталгаажлаа — Elo шинэчлэгдлээ. Лобби хаагдлаа.
+                  {winnerId === user.id ? "Та яллаа 🎉" : winnerId ? "Та хожигдлоо." : "Үр дүн баталгаажлаа."}{" "}
+                  Хоёр тал тохирсон тул автоматаар баталгаажиж Elo шинэчлэгдлээ. Лобби хаагдлаа.
+                </p>
+              )}
+
+              {resultState === "CANCELLED" && (
+                <p className="mt-2 text-sm text-coral">
+                  Admin энэ тоглолтыг цуцаллаа — Elo өөрчлөгдөөгүй. Лобби хаагдлаа.
                 </p>
               )}
 
@@ -294,6 +358,7 @@ export default function MatchmakingPage() {
                     onClick={() => {
                       setMatch(null);
                       setResultState("NONE");
+                      setWinnerId(null);
                       setRoomCodeInput("");
                       setQueueState("IDLE");
                     }}

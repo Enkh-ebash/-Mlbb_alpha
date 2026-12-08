@@ -130,6 +130,7 @@ export const api = {
         playerBId: string;
         roomCode: string | null;
         status: string;
+        result?: { status: string; winnerId: string } | null;
       }>(`${API_HOSTS.match}/matches/${matchId}`, { headers: authHeader(token) }),
     setRoomCode: (token: string, matchId: string, roomCode: string) =>
       request<{ id: string; roomCode: string; status: string }>(
