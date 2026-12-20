@@ -158,11 +158,19 @@ services:
       PORT: 4007
       DATABASE_URL: postgresql://mlbb:mlbb_dev_password@postgres:5432/mlbb_play?schema=tournament
       REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-dev_secret_change_me}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev_internal_key_change_me}
+      AUTH_SERVICE_URL: http://auth-service:4001
+      TEAM_SERVICE_URL: http://team-service:4006
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      auth-service:
+        condition: service_started
+      team-service:
+        condition: service_started
 
   news-service:
     build: ./services/news-service

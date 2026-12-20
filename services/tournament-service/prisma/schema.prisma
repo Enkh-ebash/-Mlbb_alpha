@@ -1,0 +1,65 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TournamentStatus {
+  REGISTRATION
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+model Tournament {
+  id             String           @id @default(uuid())
+  name           String
+  description    String?
+  status         TournamentStatus @default(REGISTRATION)
+  maxTeams       Int              @default(8)
+  startsAt       DateTime?
+  createdBy      String
+  championTeamId String?
+  createdAt      DateTime         @default(now())
+
+  registrations TournamentRegistration[]
+  matches       TournamentMatch[]
+
+  @@map("tournaments")
+}
+
+// Name/tag are snapshotted at registration so the bracket still renders if team-service is down.
+model TournamentRegistration {
+  id           String     @id @default(uuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teamId       String
+  teamName     String
+  teamTag      String
+  registeredBy String
+  createdAt    DateTime   @default(now())
+
+  @@unique([tournamentId, teamId])
+  @@map("tournament_registrations")
+}
+
+// Single elimination. round 1 = first round; position = index inside the round (0-based).
+// The winner of (round, position) moves to (round + 1, floor(position / 2)), into slot A if position is even, else B.
+model TournamentMatch {
+  id           String     @id @default(uuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  round        Int
+  position     Int
+  teamAId      String?
+  teamBId      String?
+  winnerTeamId String?
+  isBye        Boolean    @default(false)
+
+  @@unique([tournamentId, round, position])
+  @@map("tournament_matches")
+}

@@ -16,7 +16,7 @@ Event bus / cache: Redis (pub/sub for cross-service events + shared cache).
 | match-service | 4004 | matches, match_results, match_player_stats, moderator_reviews | implemented |
 | hero-service | 4005 | heroes, hero_rank_stats, hero_relations, hero_skill_combos | skeleton |
 | team-service | 4006 | teams, team_members | skeleton |
-| tournament-service | 4007 | tournaments, tournament_registrations | skeleton |
+| tournament-service | 4007 | tournaments, tournament_registrations, tournament_matches | implemented |
 | news-service | 4008 | news | skeleton |
 | notification-service | 4009 | none (Redis) | implemented: Socket.IO match chat |
 
@@ -74,6 +74,18 @@ inside the container (or locally against DATABASE_URL) to create the tables.
    `matchId` (unique `(matchId, userId)` in `elo_history`); if elo-service is down, a retry job in
    match-service re-sends until it confirms.
 
+## tournament-service — what's implemented
+
+- `GET /tournaments`, `GET /tournaments/:id` — public list / detail (registered teams + bracket)
+- `POST /tournaments` — moderator/admin: { name, description?, maxTeams (2–64), startsAt? }
+- `POST /tournaments/:id/register` — team captain: { teamId }; the team needs 5 starters; maxTeams is enforced under a row lock
+- `DELETE /tournaments/:id/register/:teamId` — the registering captain, while registration is open
+- `POST /tournaments/:id/start` — moderator: closes registration, seeds teams by Elo, builds the single-elimination bracket (byes for non-power-of-two counts)
+- `POST /tournaments/:id/matches/:matchId/result` — moderator: { winnerTeamId }; winner advances, final sets the champion
+- `POST /tournaments/:id/cancel` — moderator
+- Bracket logic is pure and tested: `cd services/tournament-service && npm test`
+- Web: `/tournaments` (list + create) and `/tournaments/[id]` (register, bracket, moderator controls)
+
 ## Admin
 
 * Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` in `.env`. auth-service creates that account
@@ -96,4 +108,5 @@ inside the container (or locally against DATABASE_URL) to create the tables.
 - All services share one HS256 `JWT_SECRET`; consider RS256 (auth signs, others verify) later.
 - Team members are added by the captain without the invitee's consent (no invite flow yet).
 - The web client talks to each service port directly; put an API gateway / reverse proxy in front for production.
-- tournament-service and news-service are still skeletons.
+- news-service is still a skeleton.
+- Tournaments: single elimination only; a recorded match winner cannot be corrected yet (no undo), and results are entered by a moderator, not linked to match-service.

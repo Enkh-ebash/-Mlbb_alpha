@@ -4,6 +4,8 @@ WORKDIR /app
 
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 
+RUN apk add --no-cache openssl
+
 RUN npm config set fetch-retries 5
 RUN npm config set fetch-retry-factor 5
 RUN npm config set fetch-retry-mintimeout 20000
@@ -17,7 +19,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+RUN npx prisma generate
 RUN npm run build
 
 EXPOSE 4007
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]

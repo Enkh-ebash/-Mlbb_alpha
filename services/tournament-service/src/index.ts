@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { errorHandler } from "./middleware/error.middleware";
+import { tournamentRouter } from "./routes/tournament.routes";
 
 // Without this, an unhandled promise rejection in any async route handler
 // (e.g. a Prisma error) crashes the whole process instead of just failing
@@ -21,7 +23,9 @@ app.use(express.json({ limit: "20kb" }));
 
 app.get("/health", (_req, res) => res.json({ service: "tournament-service", status: "ok" }));
 
-// TODO: mount routes here as this service is filled in
+app.use("/tournaments", tournamentRouter);
+
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`tournament-service listening on port ${PORT}`);

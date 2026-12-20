@@ -9,6 +9,7 @@ export const API_HOSTS = {
   match: process.env.NEXT_PUBLIC_MATCH_URL ?? "http://localhost:4004",
   hero: process.env.NEXT_PUBLIC_HERO_URL ?? "http://localhost:4005",
   team: process.env.NEXT_PUBLIC_TEAM_URL ?? "http://localhost:4006",
+  tournament: process.env.NEXT_PUBLIC_TOURNAMENT_URL ?? "http://localhost:4007",
 } as const;
 
 export class ApiError extends Error {
@@ -78,6 +79,32 @@ export interface PendingResult {
     deaths: number | null;
     assists: number | null;
     isMvp: boolean | null;
+  }[];
+}
+
+export type TournamentStatus = "REGISTRATION" | "ONGOING" | "COMPLETED" | "CANCELLED";
+
+export interface TournamentSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  status: TournamentStatus;
+  maxTeams: number;
+  startsAt: string | null;
+  _count: { registrations: number };
+}
+
+export interface TournamentDetail extends Omit<TournamentSummary, "_count"> {
+  championTeamId: string | null;
+  registrations: { id: string; teamId: string; teamName: string; teamTag: string; registeredBy: string }[];
+  matches: {
+    id: string;
+    round: number;
+    position: number;
+    teamAId: string | null;
+    teamBId: string | null;
+    winnerTeamId: string | null;
+    isBye: boolean;
   }[];
 }
 
@@ -256,5 +283,31 @@ export const api = {
         throw new ApiError(parseError(data, res.status), res.status);
       }
     },
+  },
+  tournament: {
+    list: () => request<TournamentSummary[]>(`${API_HOSTS.tournament}/tournaments`),
+    get: (id: string) => request<TournamentDetail>(`${API_HOSTS.tournament}/tournaments/${id}`),
+    create: (token: string, body: { name: string; description?: string; maxTeams: number }) =>
+      request<{ id: string }>(`${API_HOSTS.tournament}/tournaments`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify(body),
+      }),
+    register: (token: string, id: string, teamId: string) =>
+      request(`${API_HOSTS.tournament}/tournaments/${id}/register`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify({ teamId }),
+      }),
+    start: (token: string, id: string) =>
+      request(`${API_HOSTS.tournament}/tournaments/${id}/start`, { method: "POST", headers: authHeader(token) }),
+    cancel: (token: string, id: string) =>
+      request(`${API_HOSTS.tournament}/tournaments/${id}/cancel`, { method: "POST", headers: authHeader(token) }),
+    reportResult: (token: string, id: string, matchId: string, winnerTeamId: string) =>
+      request(`${API_HOSTS.tournament}/tournaments/${id}/matches/${matchId}/result`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify({ winnerTeamId }),
+      }),
   },
 };
