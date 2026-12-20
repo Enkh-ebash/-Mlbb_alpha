@@ -19,7 +19,7 @@ export function Button({
     "w-full rounded-xl px-5 py-3 font-body font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
   const styles =
     variant === "filled"
-      ? "bg-primary text-white hover:bg-primary/90"
+      ? "bg-gradient-to-r from-primary to-magenta text-white hover:brightness-110 shadow-[0_0_20px_rgba(162,75,255,0.35)]"
       : "border border-white/15 text-text-primary hover:border-teal hover:text-teal";
 
   return (

@@ -120,6 +120,12 @@ export const api = {
         `${API_HOSTS.auth}/auth/login`,
         { method: "POST", body: JSON.stringify(body) }
       ),
+    linkMlbb: (token: string, body: { mlbbId: string; zoneId: string; inGameName: string }) =>
+      request<{ mlbbId: string; zoneId: string; inGameName: string }>(`${API_HOSTS.auth}/auth/mlbb-link`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify(body),
+      }),
     me: (token: string) =>
       request<{
         id: string;

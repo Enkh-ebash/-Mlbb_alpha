@@ -21,22 +21,22 @@ export function NavBar() {
   const items = isStaff ? [...NAV_ITEMS, { href: "/admin", label: "Admin" }] : NAV_ITEMS;
 
   return (
-    <header className="border-b border-white/10 bg-surface">
+    <header className="sticky top-0 z-20 border-b border-white/10 bg-bg/70 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <Link href="/dashboard" className="font-display text-lg font-bold text-text-primary">
-          MLBB Play
+          MLBB <span className="bg-gradient-to-r from-primary to-magenta bg-clip-text text-transparent">Play</span>
         </Link>
 
-        <nav className="hidden gap-1 md:flex">
+        <nav className="hidden gap-1 md:flex" aria-label="Үндсэн цэс">
           {items.map((item) => {
-            const active = pathname === item.href;
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`rounded-lg px-3 py-2 text-sm transition-colors ${
                   active
-                    ? "bg-surface-variant text-text-primary"
+                    ? "bg-gradient-to-r from-primary to-magenta text-white shadow-[0_0_18px_rgba(162,75,255,0.45)]"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >

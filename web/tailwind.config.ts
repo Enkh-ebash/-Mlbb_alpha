@@ -8,15 +8,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: "#12121F",
-        surface: "#1B1B2E",
-        "surface-variant": "#232340",
-        primary: "#7C5CFC",
-        teal: "#2DD4BF",
+        bg: "#0F0B1F",
+        surface: "#1A1332",
+        "surface-variant": "#2A1E4E",
+        primary: "#A24BFF",
+        magenta: "#E15BFF",
+        teal: "#3DDC97",
         coral: "#FF6B6B",
         gold: "#E8B14A",
         "text-primary": "#F5F5FA",
-        "text-secondary": "#A0A0C0",
+        "text-secondary": "#A89CC8",
       },
       fontFamily: {
         display: ["var(--font-unbounded)"],

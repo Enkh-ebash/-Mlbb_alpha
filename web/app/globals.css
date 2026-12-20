@@ -7,13 +7,17 @@
 }
 
 body {
-  background-color: #12121F;
-  color: #F5F5FA;
+  background-color: #0F0B1F;
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(162, 75, 255, 0.22), transparent 60%),
+    radial-gradient(45rem 35rem at -10% 30%, rgba(225, 91, 255, 0.10), transparent 60%);
+  background-attachment: fixed;
+  color: #F5F3FF;
 }
 
 /* Visible keyboard focus everywhere — accessibility floor, not optional */
 :focus-visible {
-  outline: 2px solid #2DD4BF;
+  outline: 2px solid #3DDC97;
   outline-offset: 2px;
 }
 
