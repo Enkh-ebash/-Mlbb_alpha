@@ -7,11 +7,11 @@ services:
       POSTGRES_PASSWORD: mlbb_dev_password
       POSTGRES_DB: mlbb_play
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mlbb"]
+      test: ["CMD-SHELL", "pg_isready -U mlbb -d mlbb_play"]
       interval: 5s
       timeout: 5s
       retries: 10

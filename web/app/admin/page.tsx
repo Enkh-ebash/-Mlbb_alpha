@@ -10,6 +10,24 @@ function label(p: PendingPlayer) {
   return p.username ?? `${p.id.slice(0, 8)}…`;
 }
 
+/**
+ * Tolerates an older match-service that still returns `playerAId/playerBId`
+ * instead of `playerA/playerB`, and a missing `votes` array, so the page never crashes.
+ */
+function normalize(raw: PendingResult): PendingResult {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const m = (raw?.match ?? {}) as any;
+  const mk = (obj: PendingPlayer | undefined, id: string | undefined): PendingPlayer =>
+    obj ?? { id: id ?? "unknown", username: null, inGameName: null, eloRating: null };
+  return {
+    ...raw,
+    votes: Array.isArray(raw.votes) ? raw.votes : Array.isArray(m.votes) ? m.votes : [],
+    agreed: raw.agreed ?? false,
+    reason: raw.reason ?? "PLAYERS_DISAGREE",
+    match: { ...m, playerA: mk(m.playerA, m.playerAId), playerB: mk(m.playerB, m.playerBId) },
+  };
+}
+
 function winnerLabel(r: PendingResult, winnerId: string) {
   if (winnerId === r.match.playerA.id) return `A · ${label(r.match.playerA)}`;
   if (winnerId === r.match.playerB.id) return `B · ${label(r.match.playerB)}`;
@@ -36,7 +54,7 @@ export default function AdminPage() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      setItems(await api.admin.pending(token));
+      setItems((await api.admin.pending(token)).map(normalize));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Жагсаалт ачаалж чадсангүй.");

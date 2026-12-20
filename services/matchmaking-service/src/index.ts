@@ -14,8 +14,12 @@ process.on("unhandledRejection", (err) => {
 
 const app = express();
 const PORT = process.env.PORT || 4002;
-
-app.use(cors({ origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") }));
+app.use(cors({
+  origin: (
+    process.env.CORS_ORIGIN ??
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
+  ).split(",").map(origin => origin.trim())
+}));
 app.use(express.json({ limit: "20kb" }));
 
 app.get("/health", (_req, res) => res.json({ service: "matchmaking-service", status: "ok" }));
