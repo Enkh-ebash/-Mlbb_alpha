@@ -86,6 +86,14 @@ inside the container (or locally against DATABASE_URL) to create the tables.
 - Bracket logic is pure and tested: `cd services/tournament-service && npm test`
 - Web: `/tournaments` (list + create) and `/tournaments/[id]` (register, bracket, moderator controls)
 
+## Player profiles, history and direct messages
+
+- Public profile: `GET /auth/users/:id` (username, level/Elo, avatar, cover, bio, in-game name; MLBB ID/Zone stay private), `GET /auth/users/search?q=`, `GET /auth/users/lookup?ids=`
+- Own profile: `PATCH /auth/profile` ({ bio, coverUrl: "preset:<name>" | null, removeAvatar }), `PUT /auth/profile/avatar|cover` (raw image body; jpeg/png/webp, type sniffed server-side; the web app center-crops and re-encodes to JPEG before upload). Images live in the `user_images` table. Migration `2_profile_customization` must be applied.
+- Match history: `GET /matches/history/user/:id` (approved matches only)
+- Direct messages (Socket.IO on notification-service): `dm:inbox`, `dm:history`, `dm:send`, server event `dm:message`. Last 200 messages per conversation are kept in Redis. Needs `AUTH_SERVICE_URL` and `INTERNAL_API_KEY` (already in docker-compose).
+- Web: `/profile` (own, editable), `/players/[id]`, `/messages`, player search on the leaderboard.
+
 ## Admin
 
 * Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` in `.env`. auth-service creates that account

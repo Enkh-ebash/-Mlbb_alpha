@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { NavBar } from "@/components/NavBar";
 import { LevelBadge } from "@/components/LevelBadge";
+import { Avatar } from "@/components/Avatar";
+import { PlayerSearch } from "@/components/PlayerSearch";
 
 interface LeaderboardRow {
   rank: number;
@@ -36,8 +39,13 @@ export default function LeaderboardPage() {
     <div className="min-h-screen bg-bg">
       <NavBar />
       <main className="mx-auto max-w-4xl px-6 py-10">
-        <h1 className="font-display text-3xl font-bold text-text-primary">Лидерборд</h1>
-        <p className="mt-2 text-text-secondary">Elo рейтингээр эрэмбэлсэн тэргүүлэгчид</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl font-bold text-text-primary">Лидерборд</h1>
+            <p className="mt-2 text-text-secondary">Elo рейтингээр эрэмбэлсэн тэргүүлэгчид</p>
+          </div>
+          <PlayerSearch />
+        </div>
 
         <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-surface">
           <table className="w-full text-left">
@@ -53,7 +61,12 @@ export default function LeaderboardPage() {
               {rows?.map((row) => (
                 <tr key={row.id} className="border-b border-white/5 last:border-0">
                   <td className="px-5 py-4 text-text-secondary">{row.rank}</td>
-                  <td className="px-5 py-4 font-medium text-text-primary">{row.username}</td>
+                  <td className="px-5 py-3 font-medium text-text-primary">
+                    <Link href={`/players/${row.id}`} className="flex items-center gap-3 hover:text-primary">
+                      <Avatar name={row.username} src={row.avatarUrl} className="h-9 w-9 rounded-lg" />
+                      {row.username}
+                    </Link>
+                  </td>
                   <td className="px-5 py-4">
                     <LevelBadge mmr={row.eloRating} />
                   </td>

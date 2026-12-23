@@ -433,3 +433,34 @@ export async function getMatchesCount(_req: Request, res: Response) {
   const count = await prisma.match.count({ where: { result: { status: "APPROVED" } } });
   return res.json({ count });
 }
+
+// ---------------------------------------------------------------- history
+
+/** GET /matches/history/user/:id?limit=20 — public list of a player's finished (approved) matches, newest first. */
+export async function getUserHistory(req: Request, res: Response) {
+  const { id } = req.params;
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+
+  const matches = await prisma.match.findMany({
+    where: { OR: [{ playerAId: id }, { playerBId: id }], result: { status: "APPROVED" } },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    include: { result: true, stats: { where: { userId: id } } },
+  });
+
+  return res.json(
+    matches.map((m) => {
+      const stat = m.stats[0];
+      return {
+        id: m.id,
+        playedAt: m.result?.submittedAt ?? m.createdAt,
+        opponentId: m.playerAId === id ? m.playerBId : m.playerAId,
+        won: m.result?.winnerId === id,
+        kills: stat?.kills ?? null,
+        deaths: stat?.deaths ?? null,
+        assists: stat?.assists ?? null,
+        isMvp: stat?.isMvp ?? false,
+      };
+    })
+  );
+}

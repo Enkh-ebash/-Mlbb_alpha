@@ -5,16 +5,15 @@ interface LevelBadgeProps {
   size?: "sm" | "lg" | "xl";
 }
 
-const DIM = { sm: "h-8 w-8 text-sm", lg: "h-14 w-14 text-2xl", xl: "h-24 w-24 text-5xl" } as const;
+const DIM = { sm: "h-8 w-8 text-lg", lg: "h-14 w-14 text-3xl", xl: "h-24 w-24 text-5xl" } as const;
 
 export function LevelBadge({ mmr, size = "sm" }: LevelBadgeProps) {
   const level = getLevel(mmr);
   const color = levelColor(level);
-
   return (
     <div
-      className={`flex ${DIM[size]} items-center justify-center rounded-full font-display font-bold text-bg ring-4 ring-white/20`}
-      style={{ backgroundColor: color, boxShadow: `0 0 28px ${color}66` }}
+      className={`flex ${DIM[size]} items-center justify-center rounded-xl font-display font-bold text-bg`}
+      style={{ backgroundColor: color, boxShadow: `0 0 24px ${color}55` }}
       title={`Level ${level} · ${mmr} MMR`}
     >
       {level}

@@ -8,6 +8,7 @@ import {
   reviewResult,
   getUserStats,
   getMatchesCount,
+  getUserHistory,
 } from "../controllers/match.controller";
 import { requireAuth, requireModerator } from "../middleware/auth.middleware";
 import { wrap } from "../middleware/async";
@@ -19,6 +20,7 @@ matchRouter.post("/", requireAuth, requireModerator, wrap(createMatch));
 
 matchRouter.get("/stats/count", wrap(getMatchesCount));
 matchRouter.get("/stats/user/:id", wrap(getUserStats));
+matchRouter.get("/history/user/:id", wrap(getUserHistory));
 
 // Admin review queue — declared before "/:id" routes for clarity.
 matchRouter.get("/results/pending", requireAuth, requireModerator, wrap(listPendingResults));

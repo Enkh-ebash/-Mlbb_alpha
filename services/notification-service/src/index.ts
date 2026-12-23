@@ -4,6 +4,7 @@ import cors from "cors";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import { attachChat } from "./chat/socket";
+import { attachDirectMessages } from "./chat/dm";
 
 // Without this, an unhandled promise rejection in any async handler crashes
 // the whole process instead of just failing that one request.
@@ -28,6 +29,7 @@ const io = new Server(httpServer, {
   cors: { origin: (process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000").split(",") },
 });
 attachChat(io);
+attachDirectMessages(io);
 
 httpServer.listen(PORT, () => {
   console.log(`notification-service listening on port ${PORT} (http + websocket)`);

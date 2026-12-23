@@ -12,6 +12,14 @@ export const API_HOSTS = {
   tournament: process.env.NEXT_PUBLIC_TOURNAMENT_URL ?? "http://localhost:4007",
 } as const;
 
+/** Turns a stored image reference into a browser URL ("preset:x" = bundled art, "/auth/..." = auth-service upload). */
+export function resolveImage(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (path.startsWith("preset:")) return `/art/${path.slice(7)}.jpg`;
+  if (path.startsWith("/auth/")) return `${API_HOSTS.auth}${path}`;
+  return null;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -82,6 +90,36 @@ export interface PendingResult {
   }[];
 }
 
+export interface PublicProfile {
+  id: string;
+  username: string;
+  role: string;
+  eloRating: number;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  bio: string | null;
+  createdAt: string;
+  mlbbProfile: { inGameName: string } | null;
+}
+
+export interface PlayerLite {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+  eloRating: number;
+}
+
+export interface HistoryItem {
+  id: string;
+  playedAt: string;
+  opponentId: string;
+  won: boolean;
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+  isMvp: boolean;
+}
+
 export type TournamentStatus = "REGISTRATION" | "ONGOING" | "COMPLETED" | "CANCELLED";
 
 export interface TournamentSummary {
@@ -126,6 +164,29 @@ export const api = {
         headers: authHeader(token),
         body: JSON.stringify(body),
       }),
+    publicProfile: (id: string) => request<PublicProfile>(`${API_HOSTS.auth}/auth/users/${encodeURIComponent(id)}`),
+    search: (q: string) => request<PlayerLite[]>(`${API_HOSTS.auth}/auth/users/search?q=${encodeURIComponent(q)}`),
+    lookup: (ids: string[]) =>
+      request<PlayerLite[]>(`${API_HOSTS.auth}/auth/users/lookup?ids=${encodeURIComponent(ids.join(","))}`),
+    updateProfile: (
+      token: string,
+      body: { bio?: string | null; coverUrl?: string | null; removeAvatar?: boolean }
+    ) =>
+      request<PublicProfile>(`${API_HOSTS.auth}/auth/profile`, {
+        method: "PATCH",
+        headers: authHeader(token),
+        body: JSON.stringify(body),
+      }),
+    uploadImage: async (token: string, kind: "avatar" | "cover", image: Blob): Promise<PublicProfile> => {
+      const res = await fetch(`${API_HOSTS.auth}/auth/profile/${kind}`, {
+        method: "PUT",
+        headers: { ...authHeader(token), "Content-Type": image.type },
+        body: image,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new ApiError(parseError(data, res.status), res.status);
+      return data as PublicProfile;
+    },
     me: (token: string) =>
       request<{
         id: string;
@@ -133,6 +194,10 @@ export const api = {
         email: string;
         role: string;
         eloRating: number;
+        createdAt?: string;
+        avatarUrl?: string | null;
+        coverUrl?: string | null;
+        bio?: string | null;
         mlbbProfile: { mlbbId: string; zoneId: string; inGameName: string } | null;
       }>(`${API_HOSTS.auth}/auth/me`, { headers: authHeader(token) }),
   },
@@ -185,6 +250,8 @@ export const api = {
         headers: authHeader(token),
         body: JSON.stringify(body),
       }),
+    history: (userId: string, limit = 20) =>
+      request<HistoryItem[]>(`${API_HOSTS.match}/matches/history/user/${encodeURIComponent(userId)}?limit=${limit}`),
     userStats: (userId: string) =>
       request<{
         userId: string;

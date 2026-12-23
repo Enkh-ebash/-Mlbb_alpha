@@ -21,10 +21,13 @@ model User {
   passwordHash String
   role         Role     @default(PLAYER)
   avatarUrl    String?
+  coverUrl     String?
+  bio          String?
   eloRating    Int      @default(1000)
   createdAt    DateTime @default(now())
 
   mlbbProfile  MlbbProfile?
+  images       UserImage[]
 
   @@map("users")
 }
@@ -42,4 +45,18 @@ model MlbbProfile {
 
   @@unique([mlbbId, zoneId])
   @@map("mlbb_profiles")
+}
+
+// Profile pictures / covers uploaded by players. kind = "AVATAR" | "COVER".
+// Stored in Postgres (small, client-resized images) so no extra file storage service is needed.
+model UserImage {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  mime      String
+  data      Bytes
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([userId, kind])
+  @@map("user_images")
 }

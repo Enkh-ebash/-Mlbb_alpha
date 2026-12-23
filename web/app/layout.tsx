@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
-import { Unbounded, Inter } from "next/font/google";
+import { Rajdhani, Exo_2 } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 
-const unbounded = Unbounded({
-  subsets: ["latin", "cyrillic"],
-  weight: ["500", "700", "800"],
-  variable: "--font-unbounded",
+const rajdhani = Rajdhani({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-rajdhani",
 });
 
-const inter = Inter({
+// Rajdhani has no Cyrillic; the browser falls back to Exo 2 for Mongolian letters.
+const exo2 = Exo_2({
   subsets: ["latin", "cyrillic"],
-  variable: "--font-inter",
+  variable: "--font-exo2",
 });
 
 export const metadata: Metadata = {
-  title: "MLBB Play — Монголын MLBB тэмцээний платформ",
+  title: "MLBB Mongolia",
   description: "Ранк тоглолт, лидерборд, клан, турнир — Mobile Legends: Bang Bang",
 };
 
@@ -25,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="mn" className={`${unbounded.variable} ${inter.variable}`}>
+    <html lang="mn" className={`${rajdhani.variable} ${exo2.variable}`}>
       <body className="font-body antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>

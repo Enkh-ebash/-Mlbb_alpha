@@ -16,6 +16,10 @@ interface CurrentUser {
   email: string;
   role: string;
   eloRating: number;
+  createdAt?: string;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  bio?: string | null;
   mlbbProfile: { mlbbId: string; zoneId: string; inGameName: string } | null;
 }
 

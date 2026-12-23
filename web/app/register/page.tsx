@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/Button";
+import { AuthLayout } from "@/components/AuthLayout";
+import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
 import { ApiError } from "@/lib/api";
 
 export default function RegisterPage() {
@@ -36,71 +38,21 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
-      <section className="hidden flex-col justify-center bg-gradient-to-br from-surface via-bg to-bg px-16 lg:flex">
-        <span className="font-display text-sm font-medium tracking-wide text-teal">MLBB Play</span>
-        <h1 className="mt-4 max-w-md font-display text-5xl font-bold leading-[1.1] text-text-primary">
-          Тоглолт
-          <br />
-          бүрд MMR.
-        </h1>
-        <p className="mt-6 max-w-sm text-text-secondary">
-          Акаунт үүсгээд, шударга matchmaking системд нэгдэж, эрэмбээ дээшлүүл.
+    <AuthLayout title="Register">
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+        <Field id="username" label="Username" icon={<UserIcon />} autoComplete="username" required minLength={3} maxLength={24} value={username} onChange={(e) => setUsername(e.target.value)} />
+        <Field id="email" label="Email" type="email" icon={<MailIcon />} placeholder="example@mail.com" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field id="password" label="Password (8+ тэмдэгт)" type="password" icon={<LockIcon />} placeholder="********" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+
+        {error && <p role="alert" className="text-base text-coral">{error}</p>}
+
+        <Button type="submit" loading={submitting} className="uppercase">Create account</Button>
+
+        <p className="pt-2 text-center text-lg text-text-secondary">
+          Already have an account?{" "}
+          <Link href="/login" className="text-primary hover:underline">Sign In</Link>
         </p>
-      </section>
-
-      <section className="flex items-center justify-center px-6 py-16">
-        <form onSubmit={handleSubmit} className="w-full max-w-sm">
-          <h2 className="font-display text-2xl font-bold text-text-primary">Бүртгүүлэх</h2>
-          <p className="mt-2 text-sm text-text-secondary">Шинэ акаунт үүсгэ.</p>
-
-          <div className="mt-8 space-y-4">
-            <Field
-              id="username"
-              label="Хэрэглэгчийн нэр"
-              autoComplete="username"
-              required
-              minLength={3}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-            <Field
-              id="email"
-              label="Имэйл"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Field
-              id="password"
-              label="Нууц үг"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          {error && <p className="mt-4 text-sm text-coral">{error}</p>}
-
-          <div className="mt-8">
-            <Button type="submit" loading={submitting}>
-              Бүртгүүлэх
-            </Button>
-          </div>
-
-          <p className="mt-6 text-center text-sm text-text-secondary">
-            Акаунттай юу?{" "}
-            <Link href="/login" className="text-teal hover:underline">
-              Нэвтрэх
-            </Link>
-          </p>
-        </form>
-      </section>
-    </main>
+      </form>
+    </AuthLayout>
   );
 }

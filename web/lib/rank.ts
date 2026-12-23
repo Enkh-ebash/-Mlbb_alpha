@@ -24,7 +24,7 @@ export function getLevel(mmr: number): number {
 
 export function levelColor(level: number): string {
   if (level <= 3) return "#8B8B9E"; // grey — beginner
-  if (level <= 6) return "#3DDC97"; // green — mid
-  if (level <= 8) return "#A24BFF"; // purple — advanced
-  return "#E8B14A"; // gold — top tier
+  if (level <= 6) return "#10B981"; // green — mid
+  if (level <= 8) return "#8B5CF6"; // purple — advanced
+  return "#F59E0B"; // gold — top tier
 }

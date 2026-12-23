@@ -7,6 +7,11 @@ import {
   getLeaderboard,
   getUsersCountPublic,
 } from "../controllers/auth.controller";
+import express from "express";
+import {
+  getPublicProfile, searchUsers, lookupPublic, getAvatar, getCover,
+  updateProfile, uploadAvatar, uploadCover,
+} from "../controllers/profile.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import { rateLimit } from "../middleware/rate-limit";
 import { wrap } from "../middleware/async";
@@ -26,3 +31,15 @@ authRouter.get("/me", requireAuth, wrap(me));
 authRouter.post("/mlbb-link", requireAuth, wrap(linkMlbbProfile));
 authRouter.get("/leaderboard", wrap(getLeaderboard));
 authRouter.get("/stats/users-count", wrap(getUsersCountPublic));
+
+// ---- player profiles (public reads, own writes)
+const imageBody = (limit: string) => express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit });
+
+authRouter.get("/users/search", wrap(searchUsers));
+authRouter.get("/users/lookup", wrap(lookupPublic));
+authRouter.get("/users/:id", wrap(getPublicProfile));
+authRouter.get("/users/:id/avatar", wrap(getAvatar));
+authRouter.get("/users/:id/cover", wrap(getCover));
+authRouter.patch("/profile", requireAuth, wrap(updateProfile));
+authRouter.put("/profile/avatar", requireAuth, imageBody("400kb"), wrap(uploadAvatar));
+authRouter.put("/profile/cover", requireAuth, imageBody("1100kb"), wrap(uploadCover));

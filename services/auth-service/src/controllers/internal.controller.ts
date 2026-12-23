@@ -38,13 +38,14 @@ export async function lookupUsers(req: Request, res: Response) {
 
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
-    select: { id: true, username: true, eloRating: true, mlbbProfile: { select: { inGameName: true } } },
+    select: { id: true, username: true, eloRating: true, avatarUrl: true, mlbbProfile: { select: { inGameName: true } } },
   });
   return res.json(
     users.map((u) => ({
       id: u.id,
       username: u.username,
       eloRating: u.eloRating,
+      avatarUrl: u.avatarUrl,
       inGameName: u.mlbbProfile?.inGameName ?? null,
     }))
   );
