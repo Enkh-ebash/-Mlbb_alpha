@@ -94,6 +94,17 @@ inside the container (or locally against DATABASE_URL) to create the tables.
 - Direct messages (Socket.IO on notification-service): `dm:inbox`, `dm:history`, `dm:send`, server event `dm:message`. Last 200 messages per conversation are kept in Redis. Needs `AUTH_SERVICE_URL` and `INTERNAL_API_KEY` (already in docker-compose).
 - Web: `/profile` (own, editable), `/players/[id]`, `/messages`, player search on the leaderboard.
 
+## FACEIT-style match flow
+
+1. **Queue** (`/matchmaking`) → when paired the player is sent to the **match room** `/match/[id]`.
+2. **Ready-check** — both players press Accept within 30 s (`READY_CHECK_SECONDS`). Otherwise the match is cancelled as a no-show (no Elo change).
+3. **Hero ban (veto)** — players alternate bans, 2 each (`BANS_PER_PLAYER`), 20 s per turn (`VETO_TURN_SECONDS`). If a turn runs out the server bans a random hero. The step is skipped when hero-service has too few heroes.
+4. **Live** — room code, banned-hero reminder, chat, result reporting (both players agree → auto-approved, otherwise admin review), then the Elo change (+/-) is shown.
+- State machine lives in match-service (`phase` column, `lobby.job.ts` handles timeouts every 2 s). Countdowns use the server clock. `GET /matches/active/me` returns an unfinished match so the UI can send players back to it.
+- Elo history: `GET /elo/history/user/:id` (elo-service, public) → chart + per-match +/- on profiles. Win/loss streak is derived from match history.
+- **Friends** (`/friends`): requests, accept/decline, online status (presence over Socket.IO). **Challenge**: invite an online friend to a private 1v1 (invite lives 60 s; accepting creates a match that starts with the same ready-check). 1v1 has no party, so this replaces FACEIT's party/invite.
+- New migrations: match-service `2_lobby`, auth-service `3_friends`.
+
 ## Admin
 
 * Set `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` in `.env`. auth-service creates that account

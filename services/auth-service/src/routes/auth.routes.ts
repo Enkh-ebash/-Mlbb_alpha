@@ -12,6 +12,7 @@ import {
   getPublicProfile, searchUsers, lookupPublic, getAvatar, getCover,
   updateProfile, uploadAvatar, uploadCover,
 } from "../controllers/profile.controller";
+import { listFriends, friendStatus, sendRequest, acceptRequest, removeFriendship } from "../controllers/friends.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import { rateLimit } from "../middleware/rate-limit";
 import { wrap } from "../middleware/async";
@@ -43,3 +44,10 @@ authRouter.get("/users/:id/cover", wrap(getCover));
 authRouter.patch("/profile", requireAuth, wrap(updateProfile));
 authRouter.put("/profile/avatar", requireAuth, imageBody("400kb"), wrap(uploadAvatar));
 authRouter.put("/profile/cover", requireAuth, imageBody("1100kb"), wrap(uploadCover));
+
+// ---- friends
+authRouter.get("/friends", requireAuth, wrap(listFriends));
+authRouter.get("/friends/status/:userId", requireAuth, wrap(friendStatus));
+authRouter.post("/friends/request", requireAuth, wrap(sendRequest));
+authRouter.post("/friends/:id/accept", requireAuth, wrap(acceptRequest));
+authRouter.delete("/friends/:id", requireAuth, wrap(removeFriendship));

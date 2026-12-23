@@ -5,6 +5,7 @@ import { errorHandler } from "./middleware/error.middleware";
 import { matchRouter } from "./routes/match.routes";
 import { internalRouter } from "./routes/internal.routes";
 import { startEloRetryJob } from "./jobs/elo-retry.job";
+import { startLobbyJob } from "./jobs/lobby.job";
 
 // Without this, an unhandled promise rejection in any async route handler
 // (e.g. a Prisma error) crashes the whole process instead of just failing
@@ -33,4 +34,5 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`match-service listening on port ${PORT}`);
   startEloRetryJob();
+  startLobbyJob();
 });

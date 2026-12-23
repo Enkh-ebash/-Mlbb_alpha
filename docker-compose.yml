@@ -104,6 +104,7 @@ services:
       ELO_SERVICE_URL: http://elo-service:4003
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev_internal_key_change_me}
       REQUIRE_ADMIN_APPROVAL: ${REQUIRE_ADMIN_APPROVAL:-false}
+      HERO_SERVICE_URL: http://hero-service:4005
     depends_on:
       postgres:
         condition: service_healthy

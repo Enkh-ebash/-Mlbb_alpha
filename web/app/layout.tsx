@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Rajdhani, Exo_2 } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import { SocketProvider } from "@/lib/socket-context";
+import { DuelListener } from "@/components/DuelListener";
 
 const rajdhani = Rajdhani({
   subsets: ["latin", "latin-ext"],
@@ -28,7 +30,12 @@ export default function RootLayout({
   return (
     <html lang="mn" className={`${rajdhani.variable} ${exo2.variable}`}>
       <body className="font-body antialiased">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <SocketProvider>
+            {children}
+            <DuelListener />
+          </SocketProvider>
+        </AuthProvider>
       </body>
     </html>
   );

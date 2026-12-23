@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { errorHandler } from "./middleware/error.middleware";
 import { internalRouter } from "./routes/internal.routes";
+import { publicRouter } from "./routes/public.routes";
 
 // Without this, an unhandled promise rejection in any async route handler
 // (e.g. a Prisma error) crashes the whole process instead of just failing
@@ -23,6 +24,7 @@ app.use(express.json({ limit: "20kb" }));
 
 app.get("/health", (_req, res) => res.json({ service: "elo-service", status: "ok" }));
 
+app.use("/elo", publicRouter);
 app.use("/internal", internalRouter);
 
 app.use(errorHandler);

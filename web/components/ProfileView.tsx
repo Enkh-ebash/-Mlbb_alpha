@@ -3,7 +3,9 @@
 import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import { api, HistoryItem, PlayerLite, PublicProfile, resolveImage } from "@/lib/api";
+import { api, ApiError, EloPoint, FriendStatus, HistoryItem, PlayerLite, PublicProfile, resolveImage } from "@/lib/api";
+import { useSocket } from "@/lib/socket-context";
+import { EloChart } from "./EloChart";
 import { Avatar } from "./Avatar";
 import { ProfileEditor } from "./ProfileEditor";
 import {
@@ -42,21 +44,50 @@ function Tile({ icon, tint, value, label }: { icon: ReactNode; tint: string; val
 
 /** Profile page body, shared by /profile (own, editable) and /players/[id] (anyone's, read-only). */
 export function ProfileView({ userId }: { userId: string }) {
-  const { user: me } = useAuth();
+  const { user: me, token } = useAuth();
+  const socket = useSocket();
   const isOwn = me?.id === userId;
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [opponents, setOpponents] = useState<Map<string, PlayerLite>>(new Map());
   const [editing, setEditing] = useState(false);
+  const [eloHistory, setEloHistory] = useState<EloPoint[]>([]);
+  const [friend, setFriend] = useState<FriendStatus | null>(null);
+  const [actionNote, setActionNote] = useState<string | null>(null);
 
   useEffect(() => {
     setProfile(null);
     setNotFound(false);
+    setLoadError(false);
     setEditing(false);
-    api.auth.publicProfile(userId).then(setProfile).catch(() => setNotFound(true));
+    setEloHistory([]);
+    setActionNote(null);
+    api.elo.history(userId, 30).then(setEloHistory).catch(() => setEloHistory([]));
+    api.auth
+      .publicProfile(userId)
+      .then(setProfile)
+      .catch((err) => {
+        // Own profile still works from the session data if the profile endpoint is unavailable
+        // (e.g. auth-service has not been rebuilt yet).
+        if (me && me.id === userId) {
+          setProfile({
+            id: me.id,
+            username: me.username,
+            role: me.role,
+            eloRating: me.eloRating,
+            avatarUrl: me.avatarUrl ?? null,
+            coverUrl: me.coverUrl ?? null,
+            bio: me.bio ?? null,
+            createdAt: me.createdAt ?? new Date().toISOString(),
+            mlbbProfile: me.mlbbProfile ? { inGameName: me.mlbbProfile.inGameName } : null,
+          });
+        } else if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setLoadError(true);
+      });
     api.match.userStats(userId).then(setStats).catch(() => setStats(null));
     api.match
       .history(userId, 20)
@@ -71,8 +102,43 @@ export function ProfileView({ userId }: { userId: string }) {
       .catch(() => setHistory([]));
   }, [userId]);
 
+  useEffect(() => {
+    setFriend(null);
+    if (token && me && me.id !== userId) api.friends.status(token, userId).then(setFriend).catch(() => setFriend(null));
+  }, [token, me, userId]);
+
+  async function friendAction() {
+    if (!token || !friend) return;
+    setActionNote(null);
+    try {
+      if (friend.status === "NONE") setFriend(await api.friends.request(token, userId));
+      else if (friend.status === "INCOMING") {
+        await api.friends.accept(token, friend.friendshipId);
+        setFriend({ status: "FRIENDS", friendshipId: friend.friendshipId });
+      } else {
+        await api.friends.remove(token, friend.friendshipId);
+        setFriend({ status: "NONE" });
+      }
+    } catch (err) {
+      setActionNote(err instanceof ApiError ? err.message : "Алдаа гарлаа.");
+    }
+  }
+
+  function challenge() {
+    socket?.emit("duel:invite", { to: userId }, (res: { ok: boolean; error?: string }) =>
+      setActionNote(res?.ok ? "Урилга илгээгдлээ — найз Accept дарахыг хүлээнэ үү." : res?.error ?? "Урилга илгээж чадсангүй.")
+    );
+  }
+
   if (notFound) {
     return <p className="mx-auto max-w-4xl px-6 py-16 text-xl text-coral">Тоглогч олдсонгүй.</p>;
+  }
+  if (loadError) {
+    return (
+      <p className="mx-auto max-w-4xl px-6 py-16 text-xl text-coral">
+        Профайл ачаалж чадсангүй. auth-service ажиллаж байгаа эсэх, шинэчлэгдсэн эсэхийг шалгана уу.
+      </p>
+    );
   }
   if (!profile) {
     return <p className="mx-auto max-w-4xl px-6 py-16 text-xl text-text-secondary">Ачаалж байна…</p>;
@@ -83,6 +149,16 @@ export function ProfileView({ userId }: { userId: string }) {
   const dash = "—";
   const joined = new Date(profile.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const cover = resolveImage(profile.coverUrl) ?? defaultCover(profile.username);
+  const deltaByMatch = new Map(eloHistory.map((p) => [p.matchId, p.delta]));
+  // history is newest first: count how many of the latest games share the same result
+  let streak = 0;
+  if (history && history.length > 0) {
+    for (const h of history) {
+      if (h.won === history[0].won) streak++;
+      else break;
+    }
+  }
+  const streakLabel = history && history.length > 0 ? `${history[0].won ? "W" : "L"}${streak}` : null;
 
   return (
     <>
@@ -134,16 +210,32 @@ export function ProfileView({ userId }: { userId: string }) {
             </button>
           ) : (
             me && (
-              <Link
-                href={`/messages?to=${profile.id}`}
-                className="mb-2 rounded-xl bg-gradient-to-r from-primary to-azure px-7 py-3 text-xl font-semibold text-white hover:brightness-110"
-              >
-                Message
-              </Link>
+              <div className="mb-2 flex flex-wrap gap-3">
+                {friend && (
+                  <button
+                    onClick={friendAction}
+                    className={`rounded-xl border px-6 py-3 text-xl ${friend.status === "FRIENDS" ? "border-teal/50 text-teal hover:border-coral hover:text-coral" : "border-primary/30 text-text-primary hover:border-primary"}`}
+                  >
+                    {friend.status === "NONE" ? "Add friend" : friend.status === "INCOMING" ? "Accept request" : friend.status === "OUTGOING" ? "Request sent ✕" : "Friends ✓"}
+                  </button>
+                )}
+                {friend?.status === "FRIENDS" && (
+                  <button onClick={challenge} className="rounded-xl bg-gradient-to-r from-orange to-coral px-6 py-3 text-xl font-semibold text-white hover:brightness-110">
+                    Challenge 1v1
+                  </button>
+                )}
+                <Link
+                  href={`/messages?to=${profile.id}`}
+                  className="rounded-xl bg-gradient-to-r from-primary to-azure px-7 py-3 text-xl font-semibold text-white hover:brightness-110"
+                >
+                  Message
+                </Link>
+              </div>
             )
           )}
         </div>
 
+        {actionNote && <p role="status" className="mt-4 text-lg text-primary">{actionNote}</p>}
         {profile.bio && <p className="mt-5 max-w-3xl whitespace-pre-line text-xl text-text-primary/90">{profile.bio}</p>}
 
         {isOwn && editing && (
@@ -163,9 +255,22 @@ export function ProfileView({ userId }: { userId: string }) {
           <Tile icon={<SwordsIcon />} tint="bg-gradient-to-br from-primary to-violet-700" value={stats ? played : dash} label="Matches" />
         </div>
 
+        {/* Elo progression */}
+        <section className="mt-8 rounded-2xl border border-primary/25 bg-surface p-6 sm:p-8">
+          <h2 className="mb-4 text-2xl font-bold text-text-primary">Elo History</h2>
+          <EloChart points={eloHistory} />
+        </section>
+
         {/* Match history */}
         <section className="mt-8 rounded-2xl border border-primary/25 bg-surface p-6 sm:p-8">
-          <h2 className="text-2xl font-bold text-text-primary">Match History</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold text-text-primary">Match History</h2>
+            {streakLabel && (
+              <span className={`rounded-lg px-3 py-1 text-xl font-bold ${history![0].won ? "bg-teal/20 text-teal" : "bg-coral/20 text-coral"}`} title="Одоогийн цуврал">
+                Streak {streakLabel}
+              </span>
+            )}
+          </div>
           {history === null && <p className="mt-4 text-lg text-text-secondary">Ачаалж байна…</p>}
           {history?.length === 0 && <p className="mt-4 text-lg text-text-secondary">Одоогоор дууссан тоглолт алга.</p>}
           <ul className="mt-4 space-y-3">
@@ -182,6 +287,11 @@ export function ProfileView({ userId }: { userId: string }) {
                   </Link>
                   {h.kills !== null && (
                     <span className="text-lg text-text-secondary">{h.kills}/{h.deaths}/{h.assists}</span>
+                  )}
+                  {deltaByMatch.has(h.id) && (
+                    <span className={`w-16 text-right text-xl font-bold ${deltaByMatch.get(h.id)! >= 0 ? "text-teal" : "text-coral"}`}>
+                      {deltaByMatch.get(h.id)! >= 0 ? "+" : ""}{deltaByMatch.get(h.id)}
+                    </span>
                   )}
                   {h.isMvp && <span className="rounded-md bg-gold/20 px-2 py-0.5 text-base text-gold">MVP</span>}
                   <span className="text-lg text-text-secondary">{new Date(h.playedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>

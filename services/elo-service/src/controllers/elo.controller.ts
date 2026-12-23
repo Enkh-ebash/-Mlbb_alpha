@@ -141,3 +141,15 @@ export async function applyResult(req: Request, res: Response) {
     return res.status(502).json({ error: "Failed to apply result (auth-service unreachable?)" });
   }
 }
+
+/** GET /elo/history/user/:id?limit=30 — public; oldest first so it can be drawn as a line chart. */
+export async function getUserEloHistory(req: Request, res: Response) {
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 30));
+  const rows = await prisma.eloHistory.findMany({
+    where: { userId: req.params.id },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { matchId: true, eloBefore: true, eloAfter: true, delta: true, createdAt: true },
+  });
+  return res.json(rows.reverse().map((r) => ({ ...r, at: r.createdAt })));
+}

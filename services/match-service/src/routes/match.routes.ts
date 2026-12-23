@@ -10,6 +10,7 @@ import {
   getMatchesCount,
   getUserHistory,
 } from "../controllers/match.controller";
+import { acceptMatch, banHero, getMyActiveMatch } from "../controllers/lobby.controller";
 import { requireAuth, requireModerator } from "../middleware/auth.middleware";
 import { wrap } from "../middleware/async";
 
@@ -26,6 +27,9 @@ matchRouter.get("/history/user/:id", wrap(getUserHistory));
 matchRouter.get("/results/pending", requireAuth, requireModerator, wrap(listPendingResults));
 matchRouter.post("/results/:resultId/review", requireAuth, requireModerator, wrap(reviewResult));
 
+matchRouter.get("/active/me", requireAuth, wrap(getMyActiveMatch));
 matchRouter.get("/:id", requireAuth, wrap(getMatch));
+matchRouter.post("/:id/accept", requireAuth, wrap(acceptMatch));
+matchRouter.post("/:id/ban", requireAuth, wrap(banHero));
 matchRouter.patch("/:id/room-code", requireAuth, wrap(setRoomCode));
 matchRouter.post("/:id/result", requireAuth, wrap(submitResult));

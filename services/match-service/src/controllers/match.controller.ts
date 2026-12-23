@@ -4,6 +4,7 @@ import { prisma } from "../config/db";
 import { AuthedRequest } from "../middleware/auth.middleware";
 import { notifyEloService } from "../services/elo-client";
 import { lookupUsers, UserSummary } from "../services/auth-client";
+import { addSeconds, READY_SECONDS } from "../services/lobby";
 
 /**
  * When true, EVERY reported result (even if both players agree) waits in the
@@ -52,8 +53,18 @@ export async function createMatch(req: Request, res: Response) {
     if (existing) return res.status(200).json(existing);
   }
 
+  // Matches paired by matchmaking-service (internal route) start with a ready-check;
+  // moderator-created ones are live immediately.
+  const viaMatchmaking = req.originalUrl.startsWith("/internal/");
   const match = await prisma.match.create({
-    data: { id: matchId, matchType: matchType ?? "SOLO_1V1", playerAId, playerBId, status: "PENDING" },
+    data: {
+      id: matchId,
+      matchType: matchType ?? "SOLO_1V1",
+      playerAId,
+      playerBId,
+      status: "PENDING",
+      ...(viaMatchmaking ? { phase: "READY_CHECK", readyDeadline: addSeconds(READY_SECONDS) } : {}),
+    },
   });
   return res.status(201).json(match);
 }
@@ -71,14 +82,15 @@ export async function getMatch(req: AuthedRequest, res: Response) {
   const { id } = req.params;
   const match = await prisma.match.findUnique({
     where: { id },
-    include: { result: { include: { review: true } }, stats: true },
+    include: { result: { include: { review: true } }, stats: true, bans: { orderBy: { order: "asc" } } },
   });
   if (!match) return res.status(404).json({ error: "Match not found" });
 
   if (req.userId !== match.playerAId && req.userId !== match.playerBId) {
     return res.status(403).json({ error: "You are not a participant in this match" });
   }
-  return res.json(match);
+  // serverNow lets the client render countdowns without trusting its own clock.
+  return res.json({ ...match, serverNow: new Date().toISOString() });
 }
 
 export async function setRoomCode(req: AuthedRequest, res: Response) {
@@ -102,6 +114,9 @@ export async function setRoomCode(req: AuthedRequest, res: Response) {
   if (CLOSED_STATUSES.includes(match.status)) {
     return res.status(409).json({ error: "Лобби хаагдсан — өрөөний кодыг өөрчилж болохгүй." });
   }
+  if (match.phase !== "LIVE") {
+    return res.status(409).json({ error: "Эхлээд хоёр тал бэлэн болж, ban шатыг дуусгана уу." });
+  }
 
   const updated = await prisma.match.update({ where: { id }, data: { roomCode, status: "ONGOING" } });
   return res.json(updated);
@@ -113,6 +128,7 @@ type Outcome =
   | { kind: "NOT_FOUND" }
   | { kind: "FORBIDDEN" }
   | { kind: "CLOSED" }
+  | { kind: "NOT_LIVE" }
   | { kind: "BAD_WINNER" }
   | { kind: "WAITING" }
   | { kind: "APPROVED"; resultId: string; winnerId: string }
@@ -206,6 +222,7 @@ export async function submitResult(req: AuthedRequest, res: Response) {
       if (!match) return { kind: "NOT_FOUND" };
       if (userId !== match.playerAId && userId !== match.playerBId) return { kind: "FORBIDDEN" };
       if (CLOSED_STATUSES.includes(match.status)) return { kind: "CLOSED" };
+      if (match.phase !== "LIVE") return { kind: "NOT_LIVE" };
       if (winnerId !== match.playerAId && winnerId !== match.playerBId) return { kind: "BAD_WINNER" };
 
       await tx.matchResultVote.upsert({
@@ -244,6 +261,8 @@ export async function submitResult(req: AuthedRequest, res: Response) {
       return res.status(403).json({ error: "You are not a participant in this match" });
     case "CLOSED":
       return res.status(409).json({ error: "Лобби хаагдсан — энэ тоглолтын үр дүн аль хэдийн бүрдсэн." });
+    case "NOT_LIVE":
+      return res.status(409).json({ error: "Тоглолт эхлээгүй байна — эхлээд бэлэн болж, ban шатыг дуусгана уу." });
     case "BAD_WINNER":
       return res.status(400).json({ error: "winnerId must be one of the two players in this match" });
     case "WAITING":

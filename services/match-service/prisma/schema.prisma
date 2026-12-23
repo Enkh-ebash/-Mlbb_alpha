@@ -36,7 +36,18 @@ model Match {
   status    MatchStatus @default(PENDING)
   createdAt DateTime    @default(now())
 
+  // Lobby state machine (FACEIT-style): READY_CHECK -> VETO (hero bans) -> LIVE.
+  // Matches created before this existed, and moderator-created ones, are simply LIVE.
+  phase         String    @default("LIVE")
+  readyA        Boolean   @default(false)
+  readyB        Boolean   @default(false)
+  readyDeadline DateTime?
+  turnUserId    String?
+  turnDeadline  DateTime?
+  cancelReason  String? // NO_SHOW when the ready-check timed out
+
   result MatchResult?
+  bans   MatchBan[]
   stats  MatchPlayerStat[]
   votes  MatchResultVote[]
 
@@ -106,4 +117,21 @@ model MatchPlayerStat {
 
   @@unique([matchId, userId])
   @@map("match_player_stats")
+}
+
+model MatchBan {
+  id        String   @id @default(uuid())
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id])
+  userId    String
+  heroId    String
+  heroName  String
+  heroImage String?
+  order     Int
+  auto      Boolean  @default(false) // true when the turn timer ran out and the server picked
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, order])
+  @@unique([matchId, heroId])
+  @@map("match_bans")
 }

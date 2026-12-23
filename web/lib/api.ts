@@ -120,6 +120,42 @@ export interface HistoryItem {
   isMvp: boolean;
 }
 
+export interface RoomMatch {
+  id: string;
+  playerAId: string;
+  playerBId: string;
+  roomCode: string | null;
+  status: string;
+  /** Missing when match-service is an older build: treat as LIVE. */
+  phase?: "READY_CHECK" | "VETO" | "LIVE";
+  readyA: boolean;
+  readyB: boolean;
+  readyDeadline: string | null;
+  turnUserId: string | null;
+  turnDeadline: string | null;
+  cancelReason: string | null;
+  bans?: { order: number; userId: string; heroId: string; heroName: string; heroImage: string | null; auto: boolean }[];
+  result?: { status: string; winnerId: string } | null;
+  serverNow: string;
+}
+
+export interface EloPoint {
+  matchId: string;
+  eloBefore: number;
+  eloAfter: number;
+  delta: number;
+  at: string;
+}
+
+export interface FriendEntry {
+  friendshipId: string;
+  user: PlayerLite;
+}
+
+export type FriendStatus =
+  | { status: "NONE" }
+  | { status: "FRIENDS" | "OUTGOING" | "INCOMING"; friendshipId: string };
+
 export type TournamentStatus = "REGISTRATION" | "ONGOING" | "COMPLETED" | "CANCELLED";
 
 export interface TournamentSummary {
@@ -230,6 +266,20 @@ export const api = {
         status: string;
         result?: { status: string; winnerId: string } | null;
       }>(`${API_HOSTS.match}/matches/${matchId}`, { headers: authHeader(token) }),
+    room: (token: string, matchId: string) =>
+      request<RoomMatch>(`${API_HOSTS.match}/matches/${matchId}`, { headers: authHeader(token) }),
+    accept: (token: string, matchId: string) =>
+      request(`${API_HOSTS.match}/matches/${matchId}/accept`, { method: "POST", headers: authHeader(token) }),
+    ban: (token: string, matchId: string, heroId: string) =>
+      request(`${API_HOSTS.match}/matches/${matchId}/ban`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify({ heroId }),
+      }),
+    active: (token: string) =>
+      request<{ id: string; phase: string; status: string } | null>(`${API_HOSTS.match}/matches/active/me`, {
+        headers: authHeader(token),
+      }),
     setRoomCode: (token: string, matchId: string, roomCode: string) =>
       request<{ id: string; roomCode: string; status: string }>(
         `${API_HOSTS.match}/matches/${matchId}/room-code`,
@@ -382,5 +432,30 @@ export const api = {
         headers: authHeader(token),
         body: JSON.stringify({ winnerTeamId }),
       }),
+  },
+  elo: {
+    history: (userId: string, limit = 30) =>
+      request<EloPoint[]>(`${API_HOSTS.elo}/elo/history/user/${encodeURIComponent(userId)}?limit=${limit}`),
+  },
+  friends: {
+    list: (token: string) =>
+      request<{ friends: FriendEntry[]; incoming: FriendEntry[]; outgoing: FriendEntry[] }>(
+        `${API_HOSTS.auth}/auth/friends`,
+        { headers: authHeader(token) }
+      ),
+    status: (token: string, userId: string) =>
+      request<FriendStatus>(`${API_HOSTS.auth}/auth/friends/status/${encodeURIComponent(userId)}`, {
+        headers: authHeader(token),
+      }),
+    request: (token: string, userId: string) =>
+      request<FriendStatus>(`${API_HOSTS.auth}/auth/friends/request`, {
+        method: "POST",
+        headers: authHeader(token),
+        body: JSON.stringify({ userId }),
+      }),
+    accept: (token: string, friendshipId: string) =>
+      request(`${API_HOSTS.auth}/auth/friends/${friendshipId}/accept`, { method: "POST", headers: authHeader(token) }),
+    remove: (token: string, friendshipId: string) =>
+      request(`${API_HOSTS.auth}/auth/friends/${friendshipId}`, { method: "DELETE", headers: authHeader(token) }),
   },
 };
